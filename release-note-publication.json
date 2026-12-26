@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "external-app-questions-follow-page",
+    "development": "library-button-outer-edge",
     "nightly": "layout-editor-settings-keyboard"
   }
 }
