@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "docked-toolbar-space-theme",
+    "development": "ipad-page-under-window-buttons",
     "nightly": "docked-toolbar-space-theme"
   }
 }
