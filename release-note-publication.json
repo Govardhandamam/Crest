@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "chromium-upstream-159-0-8154-113",
+    "development": "external-app-question-other-site",
     "nightly": "layout-editor-settings-keyboard"
   }
 }
