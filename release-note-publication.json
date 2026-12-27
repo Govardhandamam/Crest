@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "external-app-links-follow-site-controls",
-    "development": "external-app-question-other-site",
+    "development": "docked-toolbar-space-theme",
     "nightly": "docked-toolbar-space-theme"
   }
 }
