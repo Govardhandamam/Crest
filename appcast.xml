@@ -6,6 +6,95 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
+            <title>0.14.0</title>
+            <pubDate>Sun, 27 Dec 2026 18:53:33 +0000</pubDate>
+            <link>https://crestbrowser.com/</link>
+            <sparkle:version>2058</sparkle:version>
+            <sparkle:shortVersionString>0.14.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+Crest 0.14.0 lets you arrange the window your way. On Mac, iPad and an open iPhone Duo, Customize Layout drags the address field, tabs, buttons and Spaces to any edge, or starts from a preset such as a tab strip or an icon rail. On iPhone, you choose what stands in the bar and whether it sits at the top or the bottom, and on iPhone and iPad your open tabs can show as cards with a picture of each page. New tabs and links can open right after the tab you're on, splits fit in one row, Undo brings back tabs you archived together, keyboard shortcuts are easier to change, dragging on Chromium pages works again on macOS 27.3, and Chromium is updated with the latest security fixes.
+
+### Added
+
+- Arrange Crest your way. Choose View › Layout › Customize Layout, or right-click an empty part of the sidebar, a bar or the window's frame, then drag the address field, tabs, buttons and Spaces to any edge of the window, or start from a preset such as a tab strip or an icon rail. Sides and bars take the size you drag them to, and Undo steps back through your changes.
+- Each side and bar can hide until you point at its edge of the window, and View › Page Only hides them all at once.
+- Put your open tabs across the top or bottom as a strip, with folders and splits in it, and drag tabs freely between the strip, the pinned tabs and the sidebar.
+- Customize Layout offers about 70 actions as buttons, with a search. Add a Space Selector, an Extensions list, Downloads, Archive, History, Share or Copy Link anywhere in the window, hold buttons inside the address field, or put up to four together in a Button Group.
+- New and duplicated tabs can open right after the tab you're on: choose After current tab under Open new tabs at in Settings › Tabs. Links have a setting of their own, Open links at, where After current tab keeps them beside the page they came from, in the order you click them. Thanks to Peppe Bergqvist (@peppelorum).
+- Archiving a group's tabs or the tabs you selected shows Undo, which puts them back where they were, in their group and Split View. On iPhone and iPad, clearing a Space's tabs shows it too.
+
+### Changed
+
+- The sidebar's side, the address bar's place, spacing, corners and pins per row are set in Customize Layout now, instead of in Appearance. The layout you have carries over.
+- With the address bar on top, one bar serves the focused card of a split, instead of a bar on every card.
+- A split shows in one row, its tabs side by side, and its name shows once you open it out with the arrow at its start. To list every split's tabs one under another, turn off Compact splits in Appearance.
+- Drop a tab on another to make a split on either side of it, or a folder in the middle, with each choice shown on the tab as you hold it there.
+- Open links at in Settings › Tabs covers every link, also links that open a tab by themselves, links from other apps, pages from History and searches for text you select.
+- Control-Tab goes to the tabs you opened in the background, the latest first, then back to the page you opened them from, and the recent tabs switcher lists them. Thanks to Dmitriy Markovskiy (@Markovskiy).
+- The sidebar scrolls to the tab you switch to with a number shortcut, the recent tabs or the command palette. Thanks to Andrés Botero (@anbotero).
+- Shortcuts in Settings are easier to read and change. Edit keys in their row, find an action by its name or by pressing its keys, and set all nine tab or Space shortcuts at once. Settings says when Crest or your Mac keeps a key combination for itself.
+- Choose for each shortcut whether holding its keys repeats the action. Holding Close Tab closes one tab, not one after another.
+- Tooltips name each button and show its keys as you have set them, and pressing and holding Back or Forward shows that tab's history.
+- The command palette finds an action by what it does, such as "clean up" or "organize", ignores accents, and shows the group each action belongs to. Actions with nothing to do are dimmed.
+- The Space menu has Reopen Closed Tab, and the menu of selected folders can archive them, move them to another Space, and pin, copy the links of or unload every tab inside them.
+- The password list in Settings loads and updates faster when a Space has many saved passwords.
+
+### Fixed
+
+- Dragging items on Chromium pages, such as messages in Outlook and recipients in Gmail, works again on macOS 27.3 and later.
+- Websites that ask about protected video no longer jump to WebKit and lose your sign-in. The page stays in Chromium, and Crest offers to open it in WebKit.
+- Built-in ad blocking no longer stops some embedded video players from loading in Chromium.
+- Crest no longer closes shortly after opening while Ad Blocking updates its filter lists or loads its rules.
+- Returning to the tab of a floating video in a WebKit Space no longer quits Crest on older versions of macOS and iOS.
+- When a site asks for a client certificate in Chromium, the certificate picker always appears, in front of the Crest window that asked.
+- When a site in full screen asks for a permission, such as your location, the question stays up until you answer it, and Site Controls set to show on hover come out for it.
+- Command-P in a Chromium Space prints PDFs at their original size and shrinks only pages larger than the paper.
+- Typing as the command palette opens goes to the palette, even when a page finishes loading behind it, and closing the palette on a Start Page returns the keyboard to its search field. A tab or Space change in one window no longer interrupts what you are typing in another. Thanks to Marcel Ruhf (@marcelruhf).
+- JIS Eisu and Kana keys switch input sources in the command palette and other Mac text fields without inserting stray characters. Thanks to Hyunwoo Han (@westegg7).
+- With a window for each Space, a link from another app opens in the window that shows its Space, even when another Space's window was used last. Thanks to Gustavo Lima (@athousanddetails).
+- Keeping a Quick Window as a tab brings forward the window already showing the chosen Space, without switching Spaces in another window. Thanks to Peppe Bergqvist (@peppelorum).
+- Picture in Picture video no longer drifts upward or clips when resizing the window. Thanks to HC Bille (@hcbille).
+- An agent tool that reads a page's network requests shows only standard request and response headers, so a sign-in header or token stays hidden whatever the site names it. Thanks to Tony Sina (@tonysina).
+- A shortcut you choose always runs its action, even when another action uses the same keys by default. An action you give Command-H keeps it instead of hiding Crest.
+- Pressing Back twice quickly goes back two pages, and Control-Tab no longer reaches the website when there is no other tab to go to.
+- Double-clicking Reload no longer stops the page it just started loading, and Back and Forward no longer skip a page after you stop a slow one.
+- Pages no longer slide up under their top edge, with clicks landing below what you see, after the sidebar or a bar opens and closes. Clicking or dragging in a page right after switching tabs or Spaces works the first time.
+- With a Peek open, Back, Forward and Reload act on the Peek instead of the tab behind it, and Close Tab closes it.
+- Keeping a Quick Window's page shows it even when the window it was opened from has closed, and a link from another app that opens as a tab with no window open shows its page, not the Start Page.
+- Locked Spaces keep page addresses hidden. When one Space in a group is locked, every Space in the group shows as locked, and unlocking one unlocks them all.
+- Questions about opening a link in another app stay with the page that asked, and close with it.
+- Next Tab and Previous Tab stop on the open tabs a closed folder or group still shows under its name.
+- Dropping a tab on another tab makes the folder where you dropped it, an empty saved folder stays where it is when you put its first tab in it, and a folder no longer moves down the sidebar when its first tab closes.
+- A page that is playing keeps its Now Playing card and speaker mark when a link in it starts a download.
+- Show Blocked Elements brings back what you hid as soon as the page is ready.
+- When a website's sign-in prompt refuses a saved password, signing in with the right one updates that login instead of saving a second copy, and signing in no longer marks a password as recently changed.
+- Ads and trackers stay blocked while filter lists update, even when an updated list can't be used.
+- In right-to-left languages, what you drag stays under the pointer and lands where you let go, and arrow keys, Back and Forward go the way they point.
+- On macOS 27, every row in Crest's menus shows its icon, and Settings scrolls sideways in a narrow window instead of being cut off.
+
+### Security
+
+- Chromium is updated to 159.0.8154.113 with the latest upstream security fixes. Pages in WebKit, and Crest on iPhone and iPad, don't use Chromium.
+
+### Upgrading
+
+- If a website still opens in WebKit because of protected video, remove its rule in Settings, under Engines.
+- After updating from Crest 0.13.8, restart your Mac to free about 1 GB, which a temporary copy of the old version takes up until then.
+- Mac still requires macOS 15 Sequoia or later, on Apple silicon or Intel. iPhone and iPad require iOS or iPadOS 26.1 or later.
+
+---
+
+Stable releases are signed, notarized, and ready for everyday use.
+
+[Release notes](https://crestbrowser.com/releases/mac/stable/0.14.0/) · [View all changes](https://github.com/crest-browser/Crest/compare/3e910926e3612946bde1beed927da0a6dc9e6d96...b8e02b0f74aa76ad5187a85b62673e39a5dec2fc) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/v0.14.0/Installer-Crest-0.14.0.dmg)
+
+[Browse Stable releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Afalse)
+]]></description>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/v0.14.0/Installer-Crest-0.14.0.dmg" length="444925868" type="application/octet-stream" sparkle:edSignature="6bTnafs3JQIcdpZWwJ2y2FRC/ReBHds3t6t8p/jkDtHdhFaAyuDw1NKaPulDh+g36gTG/72et+tIb5e+VMoSAQ=="/>
+        </item>
+        <item>
             <title>0.13.79</title>
             <pubDate>Sun, 27 Dec 2026 15:42:29 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
@@ -1199,6 +1288,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: xfJ+vmtMiT16a0kYEbwT1LyyWzbTk+egtPgnXRmalIZNZTeXqq4kNlneXW7gqYWix/FS6p+6TpT9/qc6DO7BAg==
-length: 113531
+edSignature: O55FvxP8RSLXjDtlmi7283b13pWR7GHZCJY0K3Y80v3MTH1ntdrRjTV4MKL1PkG/B//Oxf9le4DTzvU911BzAA==
+length: 124199
 -->
