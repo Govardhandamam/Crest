@@ -6,6 +6,34 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
+            <title>0.13.79</title>
+            <pubDate>Sun, 27 Dec 2026 15:42:29 +0000</pubDate>
+            <link>https://crestbrowser.com/</link>
+            <sparkle:channel>nightly</sparkle:channel>
+            <sparkle:version>2055</sparkle:version>
+            <sparkle:shortVersionString>0.13.79</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+### Fixed
+
+- Choosing Stay on Page after a reload no longer leaves the address bar loading.
+- Questions about opening a link in another app now stay with the page that asked, and close with it.
+- With the sidebar on the right, the Library button is back at the window's edge and Show Spaces beside the page.
+- Chromium is updated to 159.0.8154.113, with the security fixes Google has released since 159.0.8154.59.
+- Questions about opening a link in another app now also close when the page moves to a different site.
+
+---
+
+Nightly builds contain the newest changes and may be less reliable than stable releases.
+
+[Release notes](https://crestbrowser.com/releases/mac/nightly/0.13.79/) · [View all changes](https://github.com/crest-browser/Crest/compare/53964f54d3704d80d442f3e8b3b5248668bdc434...7bd0da3396640a31432c4d04b69e0195a544428e) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.13.79-2026-12-27-2055-r1055.1/Installer-Crest-0.13.79-nightly-2026-12-27-7bd0da3.dmg)
+
+[Browse Nightly releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22)
+]]></description>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.13.79-2026-12-27-2055-r1055.1/Installer-Crest-0.13.79-nightly-2026-12-27-7bd0da3.dmg" length="445006318" type="application/octet-stream" sparkle:edSignature="vpP6Y4l2HTivAm3cA6GdDfoIXPqA7r2Y8bzIFsGjMOPT1lTAlW2DRq4dmWQIzDyELb13QcU90BF+Fmn/KQHkAQ=="/>
+        </item>
+        <item>
             <title>0.13.67</title>
             <pubDate>Sat, 26 Dec 2026 15:25:35 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
@@ -1171,6 +1199,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: zzW8hVczT4CZ0YdpPtTCa5Phllvl8gfWUiznyvJmssEneMJYuS3XqleDTR4n29bD0GegFBn2SRmOv2YFHlarAQ==
-length: 111513
+edSignature: xfJ+vmtMiT16a0kYEbwT1LyyWzbTk+egtPgnXRmalIZNZTeXqq4kNlneXW7gqYWix/FS6p+6TpT9/qc6DO7BAg==
+length: 113531
 -->

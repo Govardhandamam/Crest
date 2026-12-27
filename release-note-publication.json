@@ -3,6 +3,6 @@
   "channels": {
     "stable": "external-app-links-follow-site-controls",
     "development": "external-app-question-other-site",
-    "nightly": "layout-editor-settings-keyboard"
+    "nightly": "docked-toolbar-space-theme"
   }
 }
