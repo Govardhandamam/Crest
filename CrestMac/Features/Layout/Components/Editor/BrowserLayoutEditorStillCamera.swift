@@ -65,6 +65,7 @@ final class BrowserLayoutEditorStillCamera {
             root.addSublayer(stand)
             renderer.layer = root
             renderer.bounds = frame
+            // The renderer draws only what is committed.
             CATransaction.flush()
             renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
             renderer.addUpdate(frame)
@@ -84,13 +85,10 @@ final class BrowserLayoutEditorStillCamera {
     private func borrow(_ layer: CALayer, _ draw: (CALayer) -> Void) {
         let parent = layer.superlayer
         let position = layer.position
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         layer.removeFromSuperlayer()
         draw(layer)
         layer.removeFromSuperlayer()
         layer.position = position
         parent?.addSublayer(layer)
-        CATransaction.commit()
     }
 }
