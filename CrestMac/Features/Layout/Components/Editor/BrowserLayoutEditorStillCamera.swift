@@ -34,7 +34,9 @@ final class BrowserLayoutEditorStillCamera {
     /// Draws `layer` at `scale` in `colors` into an image a layer can show, and
     /// hands it to `show` once the graphics processor is done with it, which
     /// nothing waits for. Images arrive in the order they are asked for.
-    func draw(_ layer: CALayer, scale: CGFloat, colors: CGColorSpace, show: @escaping @MainActor (IOSurfaceRef) -> Void) {
+    func draw(
+        _ layer: CALayer, scale: CGFloat, colors: CGColorSpace, show: @escaping @MainActor (IOSurfaceRef) -> Void
+    ) {
         let size = layer.bounds.size
         let width = Int((size.width * scale).rounded())
         let height = Int((size.height * scale).rounded())

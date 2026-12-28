@@ -230,10 +230,10 @@ index 57f590c9c..6f428b21a 100644
  }
 diff --git a/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillCamera.swift b/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillCamera.swift
 new file mode 100644
-index 000000000..363a03866
+index 000000000..18056025c
 --- /dev/null
 +++ b/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillCamera.swift
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,114 @@
 +import IOSurface
 +import Metal
 +import QuartzCore
@@ -253,6 +253,9 @@ index 000000000..363a03866
 +
 +    private let device: any MTLDevice
 +    private let queue: any MTLCommandQueue
++    /// What draws, kept because each new one prepares its shaders again, and
++    /// the colours it draws in.
++    private var renderer: (draws: CARenderer, colors: CGColorSpace)?
 +
 +    // MARK: - Initializers
 +
@@ -267,7 +270,9 @@ index 000000000..363a03866
 +    /// Draws `layer` at `scale` in `colors` into an image a layer can show, and
 +    /// hands it to `show` once the graphics processor is done with it, which
 +    /// nothing waits for. Images arrive in the order they are asked for.
-+    func draw(_ layer: CALayer, scale: CGFloat, colors: CGColorSpace?, show: @escaping @MainActor (IOSurfaceRef) -> Void) {
++    func draw(
++        _ layer: CALayer, scale: CGFloat, colors: CGColorSpace, show: @escaping @MainActor (IOSurfaceRef) -> Void
++    ) {
 +        let size = layer.bounds.size
 +        let width = Int((size.width * scale).rounded())
 +        let height = Int((size.height * scale).rounded())
@@ -285,12 +290,8 @@ index 000000000..363a03866
 +            let texture = device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0),
 +            let end = queue.makeCommandBuffer()
 +        else { return }
-+        var options: [AnyHashable: Any] = [kCARendererMetalCommandQueue: queue]
-+        if let colors {
-+            options[kCARendererColorSpace] = colors
-+            if let profile = colors.copyPropertyList() { IOSurfaceSetValue(surface, kIOSurfaceColorSpace, profile) }
-+        }
-+        let renderer = CARenderer(mtlTexture: texture, options: options)
++        if let profile = colors.copyPropertyList() { IOSurfaceSetValue(surface, kIOSurfaceColorSpace, profile) }
++        let renderer = renderer(into: texture, colors: colors)
 +        let frame = CGRect(x: 0, y: 0, width: width, height: height)
 +        borrow(layer) { layer in
 +            // Scaled to the image's pixels, and turned over, as the renderer
@@ -322,6 +323,19 @@ index 000000000..363a03866
 +        end.commit()
 +    }
 +
++    /// The renderer, set to draw into `texture`: the one kept, unless the window
++    /// went to a screen with other colours.
++    private func renderer(into texture: any MTLTexture, colors: CGColorSpace) -> CARenderer {
++        if let renderer, renderer.colors == colors {
++            renderer.draws.setDestination(texture)
++            return renderer.draws
++        }
++        let draws = CARenderer(
++            mtlTexture: texture, options: [kCARendererMetalCommandQueue: queue, kCARendererColorSpace: colors])
++        renderer = (draws, colors)
++        return draws
++    }
++
 +    /// Takes `layer` out of its window while `draw` runs, as the renderer draws
 +    /// none that is in one, and puts it back where it stood.
 +    private func borrow(_ layer: CALayer, _ draw: (CALayer) -> Void) {
@@ -336,7 +350,7 @@ index 000000000..363a03866
 +}
 diff --git a/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillPicture.swift b/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillPicture.swift
 new file mode 100644
-index 000000000..738af4d3d
+index 000000000..6a4513ef4
 --- /dev/null
 +++ b/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillPicture.swift
 @@ -0,0 +1,129 @@
@@ -459,7 +473,7 @@ index 000000000..738af4d3d
 +        guard let live = stage.layer else { return }
 +        BrowserLayoutEditorStillCamera.shared?.draw(
 +            live, scale: window.backingScaleFactor,
-+            colors: window.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)
++            colors: window.colorSpace?.cgColorSpace ?? CGColorSpaceCreateDeviceRGB()
 +        ) { [weak self] image in
 +            self?.layer?.contents = image
 +        }
