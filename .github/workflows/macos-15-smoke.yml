@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        set: ['nomask nogrip nogeo', 'eager nopin own', 'nocomp,nopresets eager,nogeo,nogrip eager,nogeo,nogrip,nomask', 'own,eager own,eager,nogeo own,nogeo']
+        set: ['still still,nogeo', 'still,nogeo,nogrip still,eager,nogeo', 'scroll,eager,nogeo scroll,eager,nogeo,nogrip']
     env:
       SET: ${{ matrix.set }}
     steps:
