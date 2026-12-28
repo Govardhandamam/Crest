@@ -27,7 +27,7 @@ struct MobileCommandActions {
     func reading(of command: BrowserCommand) -> CommandReading? {
         if let readings { return readings.reading(of: command) }
         // The core steps through the history it was last told of.
-        content?.model.selectedPage?.refreshNavigationState()
+        content?.commandPage?.refreshNavigationState()
         return try? browser.core.query(CommandReadings(context: context, only: command)).first
     }
 
