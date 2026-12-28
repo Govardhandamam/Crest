@@ -59,7 +59,7 @@ final class BrowserLayoutEditorStillCamera {
             stand.position = CGPoint(x: frame.midX, y: frame.midY)
             stand.transform = CATransform3DMakeScale(scale, -scale, 1)
             stand.addSublayer(layer)
-            layer.position = CGPoint(x: stand.bounds.midX, y: stand.bounds.midY)
+            layer.frame = stand.bounds
             let root = CALayer()
             root.frame = frame
             root.addSublayer(stand)
@@ -84,11 +84,11 @@ final class BrowserLayoutEditorStillCamera {
     /// none that is in one, and puts it back where it stood.
     private func borrow(_ layer: CALayer, _ draw: (CALayer) -> Void) {
         let parent = layer.superlayer
-        let position = layer.position
+        let frame = layer.frame
         layer.removeFromSuperlayer()
         draw(layer)
         layer.removeFromSuperlayer()
-        layer.position = position
+        layer.frame = frame
         parent?.addSublayer(layer)
     }
 }

@@ -48,6 +48,16 @@ MainActor.assumeIsolated {
         try? p.run(); p.waitUntilExit()
     }
     snap("r0first.png"); flag.on = true; snap("r1changed.png"); flag.on = false; snap("r2back.png")
+    let box = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 380, height: 80), styleMask: .borderless, backing: .buffered, defer: true)
+    box.isReleasedWhenClosed = false
+    let v = NSView(); v.wantsLayer = true; box.contentView = v; let h = NSHostingView(rootView: Sample()); h.frame = v.bounds; v.addSubview(h)
+    v.layoutSubtreeIfNeeded(); v.displayIfNeeded()
+    for _ in 0..<3 {
+        let t = CACurrentMediaTime()
+        let surface = BrowserLayoutEditorStillCamera.shared!.picture(of: h.layer!, scale: 2, colors: CGColorSpace(name: CGColorSpace.displayP3))!
+        print("STEP ms", (CACurrentMediaTime() - t) * 1000)
+        let ci = CIImage(ioSurface: surface); save(CIContext().createCGImage(ci, from: ci.extent), "r3double")
+    }
     print("STEP windows", CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID).map { ($0 as! [[String: Any]]).filter { $0["kCGWindowOwnerPID"] as? Int32 == getpid() }.count } ?? -1)
 }
 } }
