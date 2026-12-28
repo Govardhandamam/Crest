@@ -20,7 +20,6 @@ jobs:
           hdiutil attach -nobrowse -readonly -mountpoint "$PWD/dmg" Installer-Crest-0.14.0.dmg >/dev/null; ls dmg
           mkdir copy; ditto "$(ls -d dmg/*.app | head -1)" copy/Crest.app; app="$PWD/copy/Crest.app"; hdiutil detach dmg >/dev/null
           exe="$app/Contents/MacOS/$(defaults read "$app/Contents/Info" CFBundleExecutable)"; defaults read "$app/Contents/Info" CFBundleShortVersionString; defaults read "$app/Contents/Info" CFBundleVersion
-          mkdir site; for p in one two; do echo "<title>Page $p</title><h1>Page $p</h1>" > site/$p.html; done; (cd site; python3 -m http.server 8490 --bind 127.0.0.1 >/dev/null 2>&1 &)
           name=sync-layout
           defaults write "com.pauldavis.crest.isolated.$name" crest.onboarding.completed -bool YES
           open -n --env CREST_ISOLATED_SESSION=1 --env "CREST_ISOLATED_PERSISTENCE_ID=$name" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args -ApplePersistenceIgnoreState YES
@@ -28,10 +27,23 @@ jobs:
           P="first process whose unix id is $pid"
           se() { osascript -e "tell application \"System Events\" to tell ($P)" -e "$1" -e 'end tell' 2>&1 | tail -1; }
           shot() { screencapture -x "$1.png"; sips -Z ${2:-1100} -s format jpeg -s formatOptions 50 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
-          at() { se "click at {$1, $2}" ; sleep 1.2; }
+          cat > press.swift <<'SWIFT'
+          import CoreGraphics
+          import Foundation
+          let place = CGPoint(x: Double(CommandLine.arguments[1])!, y: Double(CommandLine.arguments[2])!)
+          func send(_ type: CGEventType) {
+              let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: place, mouseButton: .left)
+              event?.setIntegerValueField(.mouseEventClickState, value: type == .mouseMoved ? 0 : 1)
+              event?.post(tap: .cghidEventTap); usleep(120000)
+          }
+          send(.mouseMoved); send(.leftMouseDown); send(.leftMouseUp)
+          print("may post:", CGPreflightPostEventAccess())
+          SWIFT
+          swiftc -O -o press press.swift
+          at() { ./press $1 $2; sleep 1.2; }
           key() { osascript -e "tell application \"System Events\" to $1"; sleep 1; }
           go() { key 'keystroke "l" using command down'; key "keystroke \"$1\""; key 'key code 36'; sleep 3; }
           customize() { se 'click menu item "Customize Layout…" of menu 1 of menu item "Layout" of menu "View" of menu bar 1'; sleep 2; }
           se 'set frontmost to true'; se 'set position of window 1 to {40, 40}'; se 'set size of window 1 to {1200, 760}'; se 'get {position, size} of every window'
-          key 'keystroke "t" using command down'; go http://127.0.0.1:8490/one.html; key 'delay 4'; shot page
+          key 'keystroke "t" using command down'; go https://example.com/; key 'delay 4'; shot page
           customize; at 249 66; shot pick1; at 249 66; shot pick2
