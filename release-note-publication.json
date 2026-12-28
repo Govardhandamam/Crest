@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "palette-right-arrow-fills-row-url",
+    "development": "preparing-library-message",
     "nightly": "docked-toolbar-space-theme"
   }
 }
