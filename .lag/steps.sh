@@ -15,6 +15,7 @@ looks() {
   shot $1-1open
   pointer move $((X+648)) $((Y+712)); sleep 1; pointer scroll $CX $CY -330 0.5; sleep 0.5; shot $1-2middle
   pointer move $((X+430)) $((Y+700)); sleep 1; shot $1-3hover
+  pointer hold $((X+650)) $((Y+538)) $((X+140)) $((Y+500)); sleep 1; shot $1-3drag; pointer release $((X+140)) $((Y+500)); sleep 2; shot $1-3dropped; se 'keystroke "z" using command down'; sleep 2
   at 1036 280 2; shot $1-4square; at 1185 280 2
   pointer scroll $CX $CY -430 0.5; sleep 0.5; shot $1-5cut
   se 'keystroke "2" using control down'; sleep 3; pointer scroll $CX $CY 9000 0.5; sleep 1; shot $1-6space

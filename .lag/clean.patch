@@ -230,10 +230,10 @@ index 57f590c9c..6f428b21a 100644
  }
 diff --git a/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillCamera.swift b/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillCamera.swift
 new file mode 100644
-index 000000000..b476112e0
+index 000000000..d943c772c
 --- /dev/null
 +++ b/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillCamera.swift
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,94 @@
 +import IOSurface
 +import Metal
 +import QuartzCore
@@ -295,12 +295,13 @@ index 000000000..b476112e0
 +            stand.position = CGPoint(x: frame.midX, y: frame.midY)
 +            stand.transform = CATransform3DMakeScale(scale, -scale, 1)
 +            stand.addSublayer(layer)
-+            layer.position = CGPoint(x: stand.bounds.midX, y: stand.bounds.midY)
++            layer.frame = stand.bounds
 +            let root = CALayer()
 +            root.frame = frame
 +            root.addSublayer(stand)
 +            renderer.layer = root
 +            renderer.bounds = frame
++            // The renderer draws only what is committed.
 +            CATransaction.flush()
 +            renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
 +            renderer.addUpdate(frame)
@@ -319,15 +320,12 @@ index 000000000..b476112e0
 +    /// none that is in one, and puts it back where it stood.
 +    private func borrow(_ layer: CALayer, _ draw: (CALayer) -> Void) {
 +        let parent = layer.superlayer
-+        let position = layer.position
-+        CATransaction.begin()
-+        CATransaction.setDisableActions(true)
++        let frame = layer.frame
 +        layer.removeFromSuperlayer()
 +        draw(layer)
 +        layer.removeFromSuperlayer()
-+        layer.position = position
++        layer.frame = frame
 +        parent?.addSublayer(layer)
-+        CATransaction.commit()
 +    }
 +}
 diff --git a/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillPicture.swift b/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillPicture.swift
@@ -544,3 +542,19 @@ index c72bd9b9a..1737cdd0e 100644
          return true
      }
  
+diff --git a/Documentation/ReleaseNotes/changes/smooth-layout-editor.json b/Documentation/ReleaseNotes/changes/smooth-layout-editor.json
+new file mode 100644
+index 000000000..cd7dc022c
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/smooth-layout-editor.json
+@@ -0,0 +1,10 @@
++{
++  "entries": [
++    {
++      "id": "smooth-layout-editor",
++      "category": "fixed",
++      "message": "Customize Layout scrolls smoothly through presets, components and actions, also while the Mac is busy.",
++      "platforms": ["mac"]
++    }
++  ]
++}

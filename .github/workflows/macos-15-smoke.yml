@@ -3,19 +3,67 @@ on:
   workflow_dispatch:
     inputs:
       build_run:
-        description: Unused
+        description: The run whose built app to use, or empty to build it
         default: ""
 permissions:
   contents: read
+  actions: read
 jobs:
-  render:
-    runs-on: blacksmith-6vcpu-macos-26
-    timeout-minutes: 10
+  build:
+    if: inputs.build_run == ''
+    runs-on: blacksmith-6vcpu-macos-27
+    timeout-minutes: 70
+    strategy:
+      matrix: { app: [before, after] }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: |
-          swiftc -parse-as-library .lag/render.swift CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStill*.swift -o render 2>&1 | grep -E "error|warning" || true
-          ./render || true
-          for f in r*.png; do echo "PNG ${f%.png} $(base64 -i $f | tr -d '\n')"; done
+      - if: matrix.app == 'before'
+        run: git apply -R .lag/clean.patch
+      - run: python3 .lag/probe.py
+      - uses: ./.github/actions/prepare-apple-build
+      - run: mise run --skip-tools package:mac-core
+      - name: Build
+        shell: bash
+        run: |
+          xcodebuild build -project Crest.xcodeproj -scheme CrestNativeCore -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
+            CREST_NATIVE_CORE_BUNDLE_IDENTIFIER=com.pauldavis.crest.smoke CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- \
+            ENABLE_HARDENED_RUNTIME=NO DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS= > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+          ditto -c -k --keepParent "$RUNNER_TEMP/dd/Build/Products/Release/CrestNativeCore.app" "$RUNNER_TEMP/CrestSmoke.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "lag-${{ matrix.app }}", path: "${{ runner.temp }}/CrestSmoke.zip", retention-days: 3 }
+  lint:
+    runs-on: blacksmith-6vcpu-macos-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/prepare-apple-build
+      - run: mise run --skip-tools lint:swift
+      - if: always()
+        run: mise run --skip-tools notes:check
+  measure:
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.build_run != '') }}
+    runs-on: blacksmith-6vcpu-macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{part: idle, order: before after}, {part: loaded, order: before after}, {part: looks, order: before after}]
+    env:
+      PART: ${{ matrix.part }}
+      ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: lag-before, path: "${{ runner.temp }}/before", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: lag-after, path: "${{ runner.temp }}/after", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
+      - run: bash .lag/look.sh
