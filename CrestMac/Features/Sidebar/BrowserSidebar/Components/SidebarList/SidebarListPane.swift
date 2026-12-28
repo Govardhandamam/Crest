@@ -28,7 +28,7 @@ struct SidebarListPane<Background: View>: View {
             selectionStage: selectionStage,
             background: background().frame(maxWidth: .infinity, maxHeight: .infinity), link: link
         )
-        .lagGeometryChange(for: CGRect.self) { proxy in
+        .onGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
         } action: { frame in
             link.viewport = frame

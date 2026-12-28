@@ -99,13 +99,13 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             BrowserMacTabPreviewLayer(model: model)
         }
         // The core places the window's layout for the window's size.
-        .lagGeometryChange(for: CGSize.self) {
+        .onGeometryChange(for: CGSize.self) {
             $0.size
         } action: {
             model.chrome.windowSize = $0
         }
         // What a carry floats out of a row stays within the window.
-        .lagGeometryChange(for: CGRect.self) {
+        .onGeometryChange(for: CGRect.self) {
             $0.frame(in: BrowserSidebarReorderSpace.globalSpace)
         } action: {
             model.sidebarInteraction.sidebarReorderState.geometry.register(bounds: $0)
@@ -397,7 +397,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         }
         // A floating sidebar keeps Split View from handing the pointer to
         // the card beneath it.
-        .lagGeometryChange(for: CGRect.self) {
+        .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: {
             model.splitCoveringChrome.sidebarFrame = $0

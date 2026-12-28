@@ -37,7 +37,7 @@ struct BrowserSidebarSpacePager<Page: View>: View {
                         .environment(\.browserSidebarDropViewportID, dropViewportID)
                 }
             )
-            .lagGeometryChange(for: CGRect.self) { proxy in
+            .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
             } action: { frame in
                 context.sidebarInteraction.sidebarReorderState.geometry.register(

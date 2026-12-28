@@ -67,7 +67,7 @@ struct BrowserOpenTabDeck: View {
                 items: items, shownItem: shownItem, card: card, context: context, cards: cards, place: place)
         )
         .modifier(BrowserOpenTabDeckTouch(scrollRegionID: place.scrollRegionID))
-        .lagGeometryChange(for: CGRect.self) { proxy in
+        .onGeometryChange(for: CGRect.self) { proxy in
             let frame = proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
             // Where the list around has scrolled part of the Deck away, no
             // drag aims at it.
@@ -79,7 +79,7 @@ struct BrowserOpenTabDeck: View {
             place.deckDidMove(to: frame, in: state)
         }
         // The list around brings the cards into view by where they lie in it.
-        .lagGeometryChange(for: CGRect.self) { proxy in
+        .onGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: BrowserSidebarReorderSpace.scrollContent)
         } action: { frame in
             state?.geometry.register(
@@ -140,7 +140,7 @@ struct BrowserOpenTabDeck: View {
         .modifier(BrowserPlatformLineScrollModifier())
         .coordinateSpace(BrowserSidebarReorderSpace.lineContent)
         .environment(\.browserSidebarScrollContentSpace, BrowserSidebarReorderSpace.lineContent)
-        .lagGeometryChange(for: CGPoint.self) { proxy in
+        .onGeometryChange(for: CGPoint.self) { proxy in
             proxy.frame(in: BrowserSidebarReorderSpace.globalSpace).origin
         } action: { origin in
             place.lineDidMove(to: origin, in: state)

@@ -44,13 +44,13 @@ struct BrowserCommandPaletteResultList: View {
                 }
                 .padding(BrowserCommandPaletteMetrics.resultContentPadding)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
-                .lagGeometryChange(for: CGFloat.self) {
+                .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
                 } action: { newHeight in
                     guard !fillsHeight, contentHeight != newHeight else { return }
                     contentHeight = newHeight
                 }
-                .lagGeometryChange(for: Bool.self) {
+                .onGeometryChange(for: Bool.self) {
                     $0.size.width >= BrowserCommandPaletteMetrics.wordedActionMinimumWidth
                 } action: {
                     wordsActions = $0

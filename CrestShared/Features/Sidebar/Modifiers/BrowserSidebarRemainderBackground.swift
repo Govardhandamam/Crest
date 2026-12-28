@@ -21,7 +21,7 @@ struct BrowserSidebarRemainderBackground<Background: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .lagGeometryChange(for: CGFloat.self) { proxy in
+            .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.height
             } action: { height in
                 listHeight = height

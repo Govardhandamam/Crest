@@ -125,7 +125,7 @@ struct BrowserCurrentTabsDivider: View {
                     Image(systemName: tidyFailed ? "exclamationmark.triangle" : "wand.and.sparkles")
                 }
             }
-            .lagGeometryChange(for: CGFloat.self) { proxy in
+            .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width
             } action: { width in
                 tidyLabelWidth = width
@@ -153,7 +153,7 @@ struct BrowserCurrentTabsDivider: View {
                 Image(systemName: "archivebox")
                 Image(systemName: "arrow.down")
             }
-            .lagGeometryChange(for: CGFloat.self) { proxy in
+            .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width
             } action: { width in
                 clearLabelWidth = width

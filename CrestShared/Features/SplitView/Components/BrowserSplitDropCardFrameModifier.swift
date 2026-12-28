@@ -39,7 +39,7 @@ struct BrowserSplitDropCardFrameModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .lagGeometryChange(for: CGRect.self) { proxy in
+            .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
             } action: { newFrame in
                 frame = newFrame

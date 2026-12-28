@@ -24,8 +24,6 @@ struct BrowserLayoutEditorActionTile: View {
     let titleHeight: CGFloat
 
     @State private var isHovering = false
-    /// How much of the tile, from its top, is under that strip.
-    @State private var covered: CGFloat = 0
 
     private var part: BrowserLayoutPart { BrowserLayoutPart(offer.command) }
     private var isPlaced: Bool { offer.placedID != nil }
@@ -38,7 +36,6 @@ struct BrowserLayoutEditorActionTile: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        let _ = LagProbe.count("action.body")
         VStack(spacing: BrowserLayoutEditorComponentTile.gap) {
             Image(systemName: part.symbol)
                 .font(.system(size: Self.symbolSize, weight: .medium))
@@ -59,22 +56,12 @@ struct BrowserLayoutEditorActionTile: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, BrowserLayoutEditorTray.badgeReach)
-        .modifier(BrowserLayoutEditorTitleCut(depth: covered))
-        .overlay {
-            if covered < Self.plateFoot, !LagProbe.has("nogrip") {
-                BrowserLayoutEditorTileGrip(
+        .modifier(
+            BrowserLayoutEditorTitleCut(
+                titleHeight: titleHeight, plateFoot: Self.plateFoot,
+                grip: BrowserLayoutEditorTileGrip(
                     part: part, lifts: takesChanges && !isPlaced, session: session,
-                    click: press, hoverChanged: { isHovering = $0 }
-                )
-                .padding(.top, covered)
-            }
-        }
-        .modifier(LagGeo(titleHeight: titleHeight) { depth in
-            LagProbe.count("action.covered")
-            covered = depth
-            // The pointer never leaves a grip that is taken away.
-            if depth >= Self.plateFoot { isHovering = false }
-        })
+                    click: press, hoverChanged: { isHovering = $0 })))
         .animation(CrestMotion.hover, value: isHovering)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(part.title))
@@ -97,8 +84,10 @@ struct BrowserLayoutEditorActionTile: View {
     }
 }
 
-/// Cuts a tile off `depth` from its top, where its section's title begins, and
-/// fades it in below the cut, as the tray fades where it scrolls on.
+/// Cuts a tile off where its section's title begins, and fades it in below the
+/// cut, as the tray fades where it scrolls on. Its grip takes only what is left.
+/// The cut moves with each step of a scroll, so it is kept here, where moving
+/// it leaves the tile itself alone.
 private struct BrowserLayoutEditorTitleCut: ViewModifier {
     // MARK: - Static Variables
 
@@ -107,11 +96,35 @@ private struct BrowserLayoutEditorTitleCut: ViewModifier {
 
     // MARK: - Variables
 
-    let depth: CGFloat
+    /// How tall the strip at the top of the scrolling place is that the title
+    /// stands in.
+    let titleHeight: CGFloat
+    /// How far down the tile its plate reaches, past which it has no grip.
+    let plateFoot: CGFloat
+    let grip: BrowserLayoutEditorTileGrip
+
+    /// How much of the tile, from its top, is under that strip.
+    @State private var depth: CGFloat = 0
 
     // MARK: - Actions - Presentation
 
     func body(content: Content) -> some View {
+        cut(content)
+            .overlay {
+                if depth < plateFoot {
+                    grip.padding(.top, depth)
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { [titleHeight] tile in
+                min(tile.size.height, max(0, titleHeight - tile.frame(in: .scrollView).minY))
+            } action: { depth in
+                self.depth = depth
+                // The pointer never leaves a grip that is taken away.
+                if depth >= plateFoot { grip.hoverChanged(false) }
+            }
+    }
+
+    @ViewBuilder private func cut(_ content: Content) -> some View {
         if depth > 0 {
             content.mask(alignment: .top) {
                 VStack(spacing: 0) {
@@ -124,18 +137,6 @@ private struct BrowserLayoutEditorTitleCut: ViewModifier {
             }
         } else {
             content
-        }
-    }
-}
-
-private struct LagGeo: ViewModifier {
-    let titleHeight: CGFloat
-    let act: (CGFloat) -> Void
-    func body(content: Content) -> some View {
-        if LagProbe.has("nogeo") { content } else {
-            content.lagGeometryChange(for: CGFloat.self) { [titleHeight] tile in
-                min(tile.size.height, max(0, titleHeight - tile.frame(in: .scrollView).minY))
-            } action: { act($0) }
         }
     }
 }

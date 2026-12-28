@@ -31,7 +31,7 @@ struct BrowserTranslationToolbar: View {
         // Read only the externally proposed width. Nested ViewThatFits probes
         // repeatedly measured menus during floating-sidebar transitions and
         // exhausted the iOS scene-update watchdog. Each width now has one tree.
-        .lagGeometryChange(for: CGFloat.self) {
+        .onGeometryChange(for: CGFloat.self) {
             $0.size.width
         } action: {
             availableWidth = $0

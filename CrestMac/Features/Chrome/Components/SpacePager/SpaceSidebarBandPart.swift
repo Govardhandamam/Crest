@@ -15,7 +15,7 @@ struct SpaceSidebarBandPart: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .lagGeometryChange(for: CGRect.self) {
+            .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .named(SpaceSidebarBands.page))
             } action: {
                 bands?.record($0, of: id, sharing: sharing, for: space.id)

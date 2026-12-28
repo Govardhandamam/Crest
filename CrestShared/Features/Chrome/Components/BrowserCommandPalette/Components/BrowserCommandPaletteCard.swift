@@ -107,7 +107,7 @@ struct BrowserCommandPaletteCard: View {
             presentation: presentation,
             queryIsFocused: queryIsFocused
         )
-        .lagGeometryChange(for: CGFloat.self) {
+        .onGeometryChange(for: CGFloat.self) {
             $0.size.height
         } action: {
             fieldExcessHeight = max(0, $0 - presentation.input.minimumHeight)
@@ -122,7 +122,7 @@ struct BrowserCommandPaletteCard: View {
     private var chips: some View {
         if !model.providerChips.isEmpty {
             BrowserCommandPaletteProviderChips(model: model)
-                .lagGeometryChange(for: CGFloat.self) {
+                .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
                 } action: {
                     chipRowHeight = $0
@@ -167,7 +167,7 @@ private struct BrowserCommandPaletteCardFrameReporting: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if let report {
-            content.lagGeometryChange(for: CGRect.self) {
+            content.onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .named(BrowserCommandPaletteCard.FrameReport.coordinateSpaceName))
             } action: {
                 report.receive($0)

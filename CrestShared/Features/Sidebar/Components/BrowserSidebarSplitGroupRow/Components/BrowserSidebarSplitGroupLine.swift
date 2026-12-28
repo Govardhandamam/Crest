@@ -42,7 +42,7 @@ struct BrowserSidebarSplitGroupLine: View {
                 .overlay(alignment: .leading) { divider(before: member) }
             }
         }
-        .lagGeometryChange(for: Bool.self) { proxy in
+        .onGeometryChange(for: Bool.self) { proxy in
             guard let controlPartWidth else { return false }
             return proxy.size.width >= controlPartWidth * CGFloat(count)
         } action: { fits in

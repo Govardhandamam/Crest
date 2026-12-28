@@ -18,7 +18,7 @@ struct BrowserLayoutStripMark: ViewModifier {
         let isActive = holder?.isActive == true
         let offset = isActive ? holder?.state.picture.markShift(of: key) ?? .zero : .zero
         content
-            .lagGeometryChange(for: CGRect?.self) { proxy in
+            .onGeometryChange(for: CGRect?.self) { proxy in
                 isActive ? proxy.frame(in: BrowserSidebarReorderSpace.globalSpace) : nil
             } action: { frame in
                 guard let holder else { return }

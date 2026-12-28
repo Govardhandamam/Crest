@@ -16,7 +16,7 @@ struct BrowserSidebarReorderColumnModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .lagGeometryChange(for: CGRect.self) { proxy in
+            .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
             } action: { frame in
                 state.geometry.register(column: frame, of: space, sidebarViewportID: sidebarViewportID, for: identity)

@@ -91,7 +91,7 @@ struct BrowserSidebarLibraryFlyout: View {
                     isCarried: presentation.carriedID == file.id,
                     hand: downloads.hand(for: file, presentation: presentation)
                 )
-                .lagGeometryChange(for: CGFloat.self) {
+                .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
                 } action: { height in
                     if file.id == nearestRowID { nearestRowHeight = height }

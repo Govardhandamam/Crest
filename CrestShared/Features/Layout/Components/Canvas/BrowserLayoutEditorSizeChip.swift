@@ -88,7 +88,7 @@ struct BrowserLayoutEditorSizeChip: View {
                         : CrestBrandPalette.ink.opacity(isGrowHovered ? 0.08 : 0))
         }
         .padding(.horizontal, 2)
-        .lagGeometryChange(for: CGRect.self) {
+        .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .named(Self.space))
         } action: {
             placesGrow($0)

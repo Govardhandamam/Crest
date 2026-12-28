@@ -34,7 +34,7 @@ struct BrowserLayoutExtensionsButton: View {
                     controlSize: plate, isSelected: presentation.phase.isListed, pressReach: pressReach))
         )
         .commandHelp(command)
-        .lagGeometryChange(for: CGRect.self) {
+        .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: { frame in
             self.frame = frame

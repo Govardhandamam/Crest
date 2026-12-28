@@ -113,7 +113,7 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
         Color.clear
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .lagGeometryChange(for: BrowserSidebarReorderZone?.self) { proxy in
+            .onGeometryChange(for: BrowserSidebarReorderZone?.self) { proxy in
                 guard isActive else { return nil }
                 let measuredFrame =
                     if let contentSpace {

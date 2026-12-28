@@ -146,7 +146,7 @@ struct BrowserLayoutSpaceSelectorList: View {
             }
         }
         .buttonStyle(.plain)
-        .lagGeometryChange(for: CGRect.self) {
+        .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: { frame in
             presentation.rowFrames[row.id] = frame

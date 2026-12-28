@@ -30,7 +30,7 @@ struct BrowserSidebarSelectionTargetFrame: ViewModifier {
         let contentSpace = scrollContentSpace
         let state = sidebarInteraction?.sidebarReorderState
         content
-            .lagGeometryChange(for: CGRect?.self) { proxy in
+            .onGeometryChange(for: CGRect?.self) { proxy in
                 guard itemID != nil, state != nil else { return nil }
                 if let contentSpace {
                     return proxy.frame(in: contentSpace)

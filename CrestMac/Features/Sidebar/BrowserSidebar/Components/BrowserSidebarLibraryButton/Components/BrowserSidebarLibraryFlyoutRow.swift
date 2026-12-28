@@ -68,7 +68,7 @@ struct BrowserSidebarLibraryFlyoutRow: View {
             }
         }
         .anchorPreference(key: BrowserSidebarLibraryFlyout.RowAnchors.self, value: .bounds) { [file.id: $0] }
-        .lagGeometryChange(for: CGRect.self) { proxy in
+        .onGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: .named(Self.space))
         } action: { frame in
             pictureFrame = frame

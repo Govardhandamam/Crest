@@ -49,7 +49,7 @@ struct SiteControlsActionRow: View {
             }
         }
         .frame(height: metrics.actionTileHeight)
-        .lagGeometryChange(for: CGRect.self, of: { $0.frame(in: SiteControlsModel.space) }) { frame in
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: SiteControlsModel.space) }) { frame in
             // Only the row on screen says where drags land: the root's, or
             // the editor's while its page shows. One sliding away keeps quiet.
             guard isEditing == (model.shownPage != nil) else { return }

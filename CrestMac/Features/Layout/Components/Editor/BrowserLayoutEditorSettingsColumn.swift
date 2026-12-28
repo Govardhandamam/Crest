@@ -21,7 +21,6 @@ struct BrowserLayoutEditorSettingsColumn: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        let _ = LagProbe.count("settings.body")
         VStack(alignment: .leading, spacing: Self.sectionSpacing) {
             if let shown = session.shown {
                 content(shown)

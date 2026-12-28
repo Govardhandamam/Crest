@@ -52,7 +52,7 @@ struct BrowserPaletteSectionsSettingsRows: View {
                 .labelsHidden()
                 .accessibilityIdentifier("palette-source-\(choice.source.name)")
         }
-        .lagGeometryChange(for: Bool.self) {
+        .onGeometryChange(for: Bool.self) {
             $0.size.width < BrowserPaletteSectionsMetrics.narrowRowWidth
         } action: {
             isNarrow = $0

@@ -32,7 +32,7 @@ struct BrowserLayoutStripRow: ViewModifier {
             let hides = holder.hides(id)
             let measured = holder.isActive ? source : nil
             content
-                .lagGeometryChange(for: Measure?.self) { proxy in
+                .onGeometryChange(for: Measure?.self) { proxy in
                     measured.map { Measure(frame: proxy.frame(in: BrowserSidebarReorderSpace.globalSpace), source: $0) }
                 } action: { measure in
                     guard let measure else {

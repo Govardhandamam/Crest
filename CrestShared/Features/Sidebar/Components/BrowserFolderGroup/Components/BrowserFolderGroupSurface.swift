@@ -151,7 +151,7 @@ private struct BrowserFolderHeaderFrameObserver: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if isEnabled {
-            content.lagGeometryChange(for: CGRect.self) { proxy in
+            content.onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
             } action: { frame in
                 headerFrame.value = frame

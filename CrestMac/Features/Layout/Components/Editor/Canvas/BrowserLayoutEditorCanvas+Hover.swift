@@ -5,8 +5,11 @@ extension BrowserLayoutEditorCanvas {
     // MARK: - Actions - Hover
 
     func refreshHover() {
-        guard let window else { return }
-        updateHover(at: read(convert(window.mouseLocationOutsideOfEventStream, from: nil)))
+        if let window {
+            updateHover(at: read(convert(window.mouseLocationOutsideOfEventStream, from: nil)))
+        }
+        // The piece under the pointer may be the same one, somewhere else.
+        placeHandles()
     }
 
     func updateHover(at point: CGPoint) {
@@ -113,8 +116,8 @@ extension BrowserLayoutEditorCanvas {
         let tile = tile ?? id.flatMap { measure?.frames.placement(of: $0)?.piece.tileID }
         let lights = tile != hoveredTile
         let changed = id != hovered
-        LagProbe.count("canvas.setHovered")
-        if LagProbe.has("hover"), !changed, !lights { return }
+        // The pointer moves far more often than what it is on changes.
+        guard lights || changed else { return }
         hovered = id
         hoveredTile = tile
         if lights, let scene, let measure {
@@ -123,11 +126,15 @@ extension BrowserLayoutEditorCanvas {
                 tint(cell, for: tile, in: scene, animated: true)
             }
         }
+        placeHandles()
+        if changed { window?.invalidateCursorRects(for: self) }
+    }
+
+    /// Stands the badge, the grip, the grabbers and the chip by their pieces.
+    func placeHandles() {
         placeBadge()
-        placeMoveGrip()
         placeGrips()
         placeChip()
-        if changed { window?.invalidateCursorRects(for: self) }
     }
 
     private var hoveredPlacement: Placement? {
@@ -274,7 +281,6 @@ extension BrowserLayoutEditorCanvas {
                 isHeld: isHeld, isAtLimit: isHeld && isAtLimit)
             let view = grips[grip] ?? host(mark)
             grips[grip] = view
-            LagProbe.count("canvas.gripDraw")
             view.rootView = mark
             view.frame = drawn(frame)
             view.alphaValue = resizing == nil || isHeld ? 1 : Self.restingGripOpacity
@@ -338,7 +344,6 @@ extension BrowserLayoutEditorCanvas {
         if !canGrow { growFrame = nil }
         let chip = chip ?? host(content, reportsSize: true)
         self.chip = chip
-        LagProbe.count("canvas.chipDraw")
         chip.rootView = content
         let size = chip.intrinsicContentSize
         let frame = placement.frame

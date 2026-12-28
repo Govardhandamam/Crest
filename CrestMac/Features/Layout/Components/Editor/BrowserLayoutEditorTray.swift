@@ -70,7 +70,6 @@ struct BrowserLayoutEditorTray: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        let _ = LagProbe.count("tray.body")
         VStack(alignment: .leading, spacing: Self.headerGap) {
             header
                 .frame(height: Self.headerHeight)
@@ -114,15 +113,7 @@ struct BrowserLayoutEditorTray: View {
     /// The presets, the components and the actions, scrolling where the
     /// place is short.
     private var left: some View {
-        Group {
-            if LagProbe.has("scroll") {
-                LagScroll(content: AnyView(catalog.padding(Self.badgeReach).frame(width: leftWidth + 2 * Self.badgeReach, alignment: .topLeading))).padding(-Self.badgeReach)
-            } else if LagProbe.has("own") {
-                LagOwnHost(content: AnyView(scrolling(isCanvas: true) { catalog }))
-            } else {
-                scrolling(isCanvas: true) { catalog }
-            }
-        }
+        scrolling(isCanvas: true) { catalog }
     }
 
     /// A switch between the components and the settings, which take turns
@@ -151,12 +142,10 @@ struct BrowserLayoutEditorTray: View {
     /// The presets, then the components in their groups, then the actions.
     private var catalog: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.extraLarge) {
-            if !LagProbe.has("nopresets") {
             section {
                 Text("Presets").crestCapsLabel()
             } content: {
                 presets
-            }
             }
             section {
                 // The hint stands beside the title, or under it where the
@@ -172,7 +161,7 @@ struct BrowserLayoutEditorTray: View {
                     }
                 }
             } content: {
-                if LagProbe.has("nocomp") { Color.clear.frame(height: 700) } else { components }
+                components
             }
             BrowserLayoutEditorActions(
                 session: session, takesChanges: takesChanges,
@@ -202,7 +191,13 @@ struct BrowserLayoutEditorTray: View {
         .contentMargins(.bottom, Self.fade, for: .scrollContent)
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.automatic)
-        .modifier(LagMask(fade: Self.fade))
+        .mask {
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.fade)
+            }
+        }
         .padding(-Self.badgeReach)
     }
 
@@ -477,10 +472,9 @@ private struct BrowserLayoutEditorPresetButton: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
-        let _ = LagProbe.count("preset.body")
         Button(action: apply) {
             VStack(spacing: 6) {
-                LagStill(BrowserLayoutPresetDiagram(layout: offer.layout, space: space), fills: true)
+                BrowserLayoutEditorStillPicture { BrowserLayoutPresetDiagram(layout: offer.layout, space: space) }
                     .padding(3)
                     .frame(height: height)
                     .crestHoverSurface(cornerRadius: CrestRadius.compact)
@@ -578,89 +572,5 @@ private struct BrowserLayoutEditorTrayStatus: View {
     private static func places(_ piece: LayoutPiece, in session: BrowserLayoutEditorSession) -> Bool {
         guard let shown = session.shown else { return false }
         return ([piece.id] + (piece.actions?.cells ?? []).map(\.id)).contains { BrowserLayoutEdit.holds($0, in: shown) }
-    }
-}
-
-private struct LagMask: ViewModifier {
-    let fade: CGFloat
-    func body(content: Content) -> some View {
-        if LagProbe.has("nomask") { content } else {
-            content.mask {
-                VStack(spacing: 0) {
-                    Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: fade)
-                }
-            }
-        }
-    }
-}
-private struct LagOwnHost: NSViewRepresentable {
-    let content: AnyView
-    func makeNSView(context: Context) -> NSHostingView<AnyView> {
-        let v = NSHostingView(rootView: AnyView(content.environment(\.self, context.environment)))
-        v.sizingOptions = []; v.safeAreaRegions = []
-        return v
-    }
-    func updateNSView(_ v: NSHostingView<AnyView>, context: Context) {
-        LagProbe.count("own.update")
-        v.rootView = AnyView(content.environment(\.self, context.environment))
-    }
-}
-
-/// Draws content in a hosting view of its own.
-struct LagStill<Content: View>: View {
-    let content: Content
-    let fills: Bool
-    init(_ content: Content, fills: Bool = false) { self.content = content; self.fills = fills }
-    var body: some View {
-        if LagProbe.has("still") {
-            LagStillHost(content: content, fills: fills)
-        } else if LagProbe.has("image") {
-            LagImage(content: content, fills: fills)
-        } else { content }
-    }
-}
-private struct LagStillHost<Content: View>: NSViewRepresentable {
-    final class Host: NSHostingView<AnyView> {
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-        override func layout() { LagProbe.count("still.layout"); super.layout() }
-    }
-    let content: Content
-    let fills: Bool
-    func makeNSView(context: Context) -> Host {
-        let v = Host(rootView: AnyView(content.environment(\.self, context.environment)))
-        v.safeAreaRegions = []
-        v.sizingOptions = fills ? [] : [.intrinsicContentSize]
-        return v
-    }
-    func updateNSView(_ v: Host, context: Context) {
-        LagProbe.count("still.update")
-        v.rootView = AnyView(content.environment(\.self, context.environment))
-    }
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: Host, context: Context) -> CGSize? {
-        LagProbe.count("still.size")
-        return fills ? proposal.replacingUnspecifiedDimensions() : nsView.fittingSize
-    }
-}
-private struct LagScroll: NSViewRepresentable {
-    let content: AnyView
-    final class Host: NSHostingView<AnyView> {
-        override func layout() { LagProbe.count("scroll.layout"); super.layout() }
-    }
-    func makeNSView(context: Context) -> NSScrollView {
-        let v = NSScrollView(); v.drawsBackground = false; v.hasVerticalScroller = true; v.scrollerStyle = .overlay
-        v.automaticallyAdjustsContentInsets = false
-        let h = Host(rootView: AnyView(content.environment(\.self, context.environment)))
-        h.safeAreaRegions = []; h.sizingOptions = []
-        v.documentView = h
-        return v
-    }
-    func updateNSView(_ v: NSScrollView, context: Context) {
-        LagProbe.count("scroll.update")
-        guard let h = v.documentView as? Host else { return }
-        h.rootView = AnyView(content.environment(\.self, context.environment))
-        h.sizingOptions = [.intrinsicContentSize]; let size = h.fittingSize; h.sizingOptions = []
-        h.frame = CGRect(origin: .zero, size: size)
-        if v.contentView.bounds.origin.y == 0 { h.scroll(NSPoint(x: 0, y: h.isFlipped ? 0 : size.height)) }
     }
 }

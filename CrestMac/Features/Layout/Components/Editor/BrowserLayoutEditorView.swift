@@ -39,7 +39,6 @@ struct BrowserLayoutEditorView: View {
     }
 
     private func editor(_ layout: DeviceLayout) -> some View {
-        let _ = LagProbe.count("editor.body")
         let plan = measures.plan(for: layout)
         return GeometryReader { proxy in
             BrowserRootSidebarContextReader(model: model) { context in
@@ -56,7 +55,7 @@ struct BrowserLayoutEditorView: View {
             }
         }
         .coordinateSpace(.named(Self.space))
-        .lagGeometryChange(for: CGRect.self) {
+        .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: {
             session.stage = ($0, layoutDirection)
@@ -71,7 +70,6 @@ struct BrowserLayoutEditorView: View {
         .focusEffectDisabled()
         .focused($isFocused)
         .onAppear {
-            LagProbe.start()
             session.begin(over: model)
             isFocused = true
         }

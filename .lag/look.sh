@@ -1,6 +1,6 @@
 set -uo pipefail
 here="$PWD/.lag"; cd "$RUNNER_TEMP"; sw_vers | head -2; sysctl -n machdep.cpu.brand_string hw.ncpu
-ditto -x -k CrestSmoke.zip smoke; app="$PWD/smoke/CrestNativeCore.app"; xattr -cr "$app"
+for a in before after; do ditto -x -k $a/CrestSmoke.zip $a; xattr -cr $a/CrestNativeCore.app; done
 swiftc -O -o pointer "$here/pointer.swift"; export PATH="$PWD:$PATH"
 defaults write com.pauldavis.crest.isolated.lag crest.onboarding.completed -bool YES
 X=40; Y=40; W=1360; H=860

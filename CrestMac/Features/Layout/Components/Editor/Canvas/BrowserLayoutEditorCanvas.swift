@@ -349,7 +349,6 @@ final class BrowserLayoutEditorCanvas: NSView {
     /// the window or a side's width did.
     func place(redraws: Bool) {
         guard let scene, let painter, let layout = session.rendered else { return }
-        LagProbe.count("canvas.place")
         let measure = scene.measure(layout, stretch)
         let frame = measure.frame
         let bars = (top: frame.rect(of: .top).height, bottom: frame.rect(of: .bottom).height)
@@ -381,10 +380,6 @@ final class BrowserLayoutEditorCanvas: NSView {
             measure, scene: scene, painter: painter, redraws: redraws, holds: session.drag != nil, along: spring)
         placeFloating(measure, scene: scene, painter: painter)
         refreshHover()
-        // The selected piece's grabbers and chip stand by it, wherever the
-        // pointer is.
-        placeGrips()
-        placeChip()
         window?.invalidateCursorRects(for: self)
     }
 
@@ -756,7 +751,6 @@ final class BrowserLayoutEditorCanvas: NSView {
     /// Takes presses over a piece, its badge and its grabbers, and lets every
     /// other press through to the editor beneath.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        LagProbe.count("canvas.hitTest")
         guard let superview, !isHidden else { return nil }
         return claims(read(convert(point, from: superview))) ? self : nil
     }
@@ -884,12 +878,11 @@ final class BrowserLayoutEditorCanvas: NSView {
             stretch = nil
             place(redraws: false)
         }
-        placeShareLine()
+        placeHandles()
         return true
     }
 
     override func mouseMoved(with event: NSEvent) {
-        LagProbe.count("canvas.mouseMoved")
         updateHover(at: location(of: event))
     }
 

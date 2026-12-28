@@ -117,7 +117,7 @@ struct BrowserLibraryFilterEditor: View {
         #else
             .frame(idealWidth: Self.width, maxWidth: isSheet ? .infinity : Self.width)
             .fixedSize(horizontal: false, vertical: !isSheet)
-            .lagGeometryChange(for: CGFloat.self, of: \.size.height) { compactHeight = $0 }
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { compactHeight = $0 }
             .presentationCompactAdaptation(.sheet)
             .presentationDetents([.height(compactHeight)])
             .presentationContentInteraction(.scrolls)

@@ -15,7 +15,7 @@ struct BrowserPlatformTabSelectionControl: ViewModifier {
         let state = sidebarInteraction.sidebarReorderState
         let contentSpace = scrollContentSpace
         content
-            .lagGeometryChange(for: BrowserSidebarReorderGeometry.SelectionControl?.self) {
+            .onGeometryChange(for: BrowserSidebarReorderGeometry.SelectionControl?.self) {
                 [assignment, isEnabled, sidebarViewportID, scrollRegionID] proxy in
                 guard isEnabled else { return nil }
                 let frame =

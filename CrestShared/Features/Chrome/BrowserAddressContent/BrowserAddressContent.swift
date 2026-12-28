@@ -51,7 +51,7 @@ struct BrowserAddressContent: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .lagGeometryChange(for: CGFloat.self) { proxy in
+        .onGeometryChange(for: CGFloat.self) { proxy in
             guard let centeringField, let field = proxy.bounds(of: centeringField) else { return 0 }
             return proxy.size.width - field.minX - field.maxX
         } action: {
@@ -59,7 +59,7 @@ struct BrowserAddressContent: View {
         }
         // Only an address that centers in a field measures itself; the others
         // keep their layout free of width and text-width state.
-        .lagGeometryChange(for: CGFloat.self) { proxy in
+        .onGeometryChange(for: CGFloat.self) { proxy in
             centeringField == nil ? 0 : proxy.size.width
         } action: {
             width = $0
@@ -257,7 +257,7 @@ struct BrowserAddressContent: View {
                         .fixedSize()
                         .hidden()
                         .accessibilityHidden(true)
-                        .lagGeometryChange(for: CGFloat.self, of: \.size.width) { textWidth = $0 }
+                        .onGeometryChange(for: CGFloat.self, of: \.size.width) { textWidth = $0 }
                 }
         }
     }
