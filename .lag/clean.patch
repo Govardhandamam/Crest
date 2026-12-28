@@ -230,10 +230,10 @@ index 57f590c9c..6f428b21a 100644
  }
 diff --git a/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillCamera.swift b/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillCamera.swift
 new file mode 100644
-index 000000000..d943c772c
+index 000000000..363a03866
 --- /dev/null
 +++ b/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillCamera.swift
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,100 @@
 +import IOSurface
 +import Metal
 +import QuartzCore
@@ -264,8 +264,10 @@ index 000000000..d943c772c
 +
 +    // MARK: - Actions - Drawing
 +
-+    /// `layer` as an image a layer can show, drawn at `scale` in `colors`.
-+    func picture(of layer: CALayer, scale: CGFloat, colors: CGColorSpace?) -> IOSurfaceRef? {
++    /// Draws `layer` at `scale` in `colors` into an image a layer can show, and
++    /// hands it to `show` once the graphics processor is done with it, which
++    /// nothing waits for. Images arrive in the order they are asked for.
++    func draw(_ layer: CALayer, scale: CGFloat, colors: CGColorSpace?, show: @escaping @MainActor (IOSurfaceRef) -> Void) {
 +        let size = layer.bounds.size
 +        let width = Int((size.width * scale).rounded())
 +        let height = Int((size.height * scale).rounded())
@@ -275,11 +277,14 @@ index 000000000..d943c772c
 +                    kIOSurfaceWidth: width, kIOSurfaceHeight: height, kIOSurfaceBytesPerElement: 4,
 +                    kIOSurfacePixelFormat: kCVPixelFormatType_32BGRA,
 +                ] as CFDictionary)
-+        else { return nil }
++        else { return }
 +        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
 +            pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
 +        descriptor.usage = [.renderTarget, .shaderRead]
-+        guard let texture = device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0) else { return nil }
++        guard
++            let texture = device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0),
++            let end = queue.makeCommandBuffer()
++        else { return }
 +        var options: [AnyHashable: Any] = [kCARendererMetalCommandQueue: queue]
 +        if let colors {
 +            options[kCARendererColorSpace] = colors
@@ -309,11 +314,12 @@ index 000000000..d943c772c
 +            renderer.endFrame()
 +            renderer.layer = nil
 +        }
-+        // The renderer only hands its work to the queue.
-+        let end = queue.makeCommandBuffer()
-+        end?.commit()
-+        end?.waitUntilCompleted()
-+        return surface
++        // The queue comes to this once it has done the renderer's work.
++        nonisolated(unsafe) let image = surface
++        end.addCompletedHandler { _ in
++            DispatchQueue.main.async { show(image) }
++        }
++        end.commit()
 +    }
 +
 +    /// Takes `layer` out of its window while `draw` runs, as the renderer draws
@@ -330,10 +336,10 @@ index 000000000..d943c772c
 +}
 diff --git a/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillPicture.swift b/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillPicture.swift
 new file mode 100644
-index 000000000..182fa7fe2
+index 000000000..738af4d3d
 --- /dev/null
 +++ b/CrestMac/Features/Layout/Components/Editor/BrowserLayoutEditorStillPicture.swift
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,129 @@
 +import AppKit
 +import SwiftUI
 +
@@ -451,9 +457,12 @@ index 000000000..182fa7fe2
 +        wings.layoutSubtreeIfNeeded()
 +        wings.displayIfNeeded()
 +        guard let live = stage.layer else { return }
-+        layer?.contents = BrowserLayoutEditorStillCamera.shared?.picture(
-+            of: live, scale: window.backingScaleFactor,
-+            colors: window.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB))
++        BrowserLayoutEditorStillCamera.shared?.draw(
++            live, scale: window.backingScaleFactor,
++            colors: window.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)
++        ) { [weak self] image in
++            self?.layer?.contents = image
++        }
 +    }
 +
 +    // MARK: - Actions - Input

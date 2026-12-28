@@ -28,8 +28,10 @@ final class BrowserLayoutEditorStillCamera {
 
     // MARK: - Actions - Drawing
 
-    /// `layer` as an image a layer can show, drawn at `scale` in `colors`.
-    func picture(of layer: CALayer, scale: CGFloat, colors: CGColorSpace?) -> IOSurfaceRef? {
+    /// Draws `layer` at `scale` in `colors` into an image a layer can show, and
+    /// hands it to `show` once the graphics processor is done with it, which
+    /// nothing waits for. Images arrive in the order they are asked for.
+    func draw(_ layer: CALayer, scale: CGFloat, colors: CGColorSpace?, show: @escaping @MainActor (IOSurfaceRef) -> Void) {
         let size = layer.bounds.size
         let width = Int((size.width * scale).rounded())
         let height = Int((size.height * scale).rounded())
@@ -39,11 +41,14 @@ final class BrowserLayoutEditorStillCamera {
                     kIOSurfaceWidth: width, kIOSurfaceHeight: height, kIOSurfaceBytesPerElement: 4,
                     kIOSurfacePixelFormat: kCVPixelFormatType_32BGRA,
                 ] as CFDictionary)
-        else { return nil }
+        else { return }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
         descriptor.usage = [.renderTarget, .shaderRead]
-        guard let texture = device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0) else { return nil }
+        guard
+            let texture = device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0),
+            let end = queue.makeCommandBuffer()
+        else { return }
         var options: [AnyHashable: Any] = [kCARendererMetalCommandQueue: queue]
         if let colors {
             options[kCARendererColorSpace] = colors
@@ -73,11 +78,12 @@ final class BrowserLayoutEditorStillCamera {
             renderer.endFrame()
             renderer.layer = nil
         }
-        // The renderer only hands its work to the queue.
-        let end = queue.makeCommandBuffer()
-        end?.commit()
-        end?.waitUntilCompleted()
-        return surface
+        // The queue comes to this once it has done the renderer's work.
+        nonisolated(unsafe) let image = surface
+        end.addCompletedHandler { _ in
+            DispatchQueue.main.async { show(image) }
+        }
+        end.commit()
     }
 
     /// Takes `layer` out of its window while `draw` runs, as the renderer draws

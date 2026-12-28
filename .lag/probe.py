@@ -14,6 +14,7 @@ after(C+'BrowserLayoutEditorCanvas.swift','    override func mouseMoved(with eve
 after(E+'BrowserLayoutEditorView.swift','        .onAppear {\n','',code='            LagProbe.start()\n')
 f=E+'BrowserLayoutEditorStillPicture.swift'
 if os.path.exists(f):
-    after(f,'        guard let window, !bounds.isEmpty else { return }\n','',code='''        let lagStart = CACurrentMediaTime()
-        defer { LagProbe.count("still.draw"); LagProbe.counts["still.us", default: 0] += Int((CACurrentMediaTime() - lagStart) * 1e6) }
-''')
+    after(f,'        guard let window, !bounds.isEmpty else { return }\n','',code="""        let lagStart = CACurrentMediaTime()
+        defer { let us = Int((CACurrentMediaTime() - lagStart) * 1e6); LagProbe.count("still.draw"); LagProbe.counts["still.us", default: 0] += us; LagProbe.counts["still.max", default: 0] = max(us, LagProbe.counts["still.max", default: 0]) }
+""")
+    after(f,'        wings.displayIfNeeded()\n','',code='        LagProbe.counts["still.layout.us", default: 0] += Int((CACurrentMediaTime() - lagStart) * 1e6)\n')

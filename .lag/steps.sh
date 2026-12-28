@@ -7,7 +7,7 @@ suite() {
   pointer scroll $CX $CY 9000 0.5
 }
 picked() {
-  at 140 740; shot $1-picked; pointer scroll $CX $CY -900 0.5
+  begin; at 140 740; finish "$1 pick"; shot $1-picked; pointer scroll $CX $CY -900 0.5
   begin; pointer scroll $CX $CY -1500 4; pointer scroll $CX $CY 1500 4; finish "$1 picked scroll-actions"
   begin; pointer roam $CX $CY 180 150 4; finish "$1 picked move"
 }
@@ -29,6 +29,8 @@ for a in $ORDER; do app="$PWD/$a/CrestNativeCore.app"
   else
     loads=(); launch ""
     [ $PART = loaded ] && for i in 1 2 3 4 5 6 7 8 9 10 11 12; do yes >/dev/null & loads+=($!); done
+    kill -USR2 $pid; sleep 1; echo "RESULT $a open"; cat probe.txt; : > probe.txt
+    [ $PART = loaded ] && { begin; at 1285 57 2; se 'click menu item "Customize Layout…" of menu 1 of menu item "Layout" of menu "View" of menu bar 1'; sleep 3; finish "$a reopen"; }
     suite $a; picked $a
     [ ${#loads[@]} -gt 0 ] && kill "${loads[@]}"
   fi

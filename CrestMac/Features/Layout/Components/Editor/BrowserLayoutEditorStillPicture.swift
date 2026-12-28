@@ -115,9 +115,12 @@ final class BrowserLayoutEditorStillPictureView: NSView {
         wings.layoutSubtreeIfNeeded()
         wings.displayIfNeeded()
         guard let live = stage.layer else { return }
-        layer?.contents = BrowserLayoutEditorStillCamera.shared?.picture(
-            of: live, scale: window.backingScaleFactor,
-            colors: window.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB))
+        BrowserLayoutEditorStillCamera.shared?.draw(
+            live, scale: window.backingScaleFactor,
+            colors: window.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)
+        ) { [weak self] image in
+            self?.layer?.contents = image
+        }
     }
 
     // MARK: - Actions - Input
