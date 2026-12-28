@@ -17,6 +17,9 @@ public sealed record PageContentMenuAnswer(IReadOnlyList<MenuRow> Leading, IRead
 /// act.
 public sealed record SelectionBarAnswer(MenuTitle Title, int Count, IReadOnlyList<MenuRow> Rows);
 
+/// What the menu bar's row `Action` does now, and whether it can be chosen.
+public sealed record AppMenuReading(AppMenuAction Action, bool CanChoose);
+
 #region Rows
 
 /// One row of a `MenuAnswer`: an action, toggle, submenu, informational note,

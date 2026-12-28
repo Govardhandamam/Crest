@@ -187,6 +187,29 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         pages.select()
     }
 
+    /// Opens Getting Started in the Space the window shows.
+    func openGettingStarted(_ value: OpenGettingStarted) {
+        leaveSpaceManager()
+        guard browser.openGettingStarted() != nil else { return }
+        pages.select()
+    }
+
+    /// The standard About panel, crediting the engine that owns the process.
+    func showAbout(_ value: ShowAbout) {
+        var options: [NSApplication.AboutPanelOptionKey: Any] = [
+            .applicationName: ProductIdentity.name,
+            .applicationVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+                ?? "",
+            .applicationIcon: NSApp.applicationIconImage as Any,
+        ]
+        if let credits = windows?.engineCredits { options[.credits] = NSAttributedString(string: credits) }
+        NSApp.orderFrontStandardAboutPanel(options: options)
+    }
+
+    func checkForUpdates(_ value: CheckForUpdates) {
+        windows?.checkForUpdates()
+    }
+
     /// The Space manager covers what the window shows next.
     private func leaveSpaceManager() {
         if browser.showsSpaceManager { browser.presentSpaceManager(false) }
@@ -230,6 +253,11 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
 
     func findPreviousInPage(_ value: FindPreviousInPage) {
         value.pageID.flatMap { page($0) }?.findAgain(.backward)
+    }
+
+    /// Translates the whole page, which its translation toolbar then follows.
+    func translateHostPage(_ value: TranslateHostPage) {
+        page(value.pageID)?.translation.present()
     }
 
     func toggleTranslationToolbar(_ value: ToggleTranslationToolbar) {

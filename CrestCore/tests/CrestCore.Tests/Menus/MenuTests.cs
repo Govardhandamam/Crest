@@ -1284,6 +1284,13 @@ public sealed class MenuTests {
         using (var mac = MenuFixture.Build()) {
             Assert.Empty(mac.Answer(new AppMenu(mac.Context())).Rows);
             Assert.Empty(mac.Choose(new StandardMenuChoice(StandardMenuAction.Copy)));
+
+            var rows = mac.Device.Query(new AppMenuReadings(mac.Context(), CanCheckForUpdates: false));
+            Assert.Equal(AppMenuAction.All.Where(action => action != AppMenuAction.TranslatePage), rows.Select(row => row.Action));
+            Assert.False(rows.Single(row => row.Action == AppMenuAction.CheckForUpdates).CanChoose);
+            Assert.False(rows.Single(row => row.Action == AppMenuAction.StopAllAgents).CanChoose);
+            var settings = Assert.IsType<PlatformActionRequested>(Assert.Single(mac.Choose(new AppMenuChoice(AppMenuAction.Settings))));
+            Assert.Equal(new OpenSettings(), settings.Action);
         }
     }
     #endregion

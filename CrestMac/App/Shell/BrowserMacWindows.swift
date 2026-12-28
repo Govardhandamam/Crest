@@ -152,6 +152,13 @@ final class BrowserMacWindows {
         }
     }
 
+    // MARK: - Actions - Updates
+
+    /// Checks for updates, as the application's menu asks.
+    func checkForUpdates() {
+        application.softwareUpdates.checkForUpdates()
+    }
+
     // MARK: - Actions - Lookup
 
     /// The window open under the core's identity `id`, or with none, the

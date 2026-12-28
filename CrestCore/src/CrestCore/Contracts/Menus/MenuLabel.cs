@@ -179,7 +179,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel ViewOnChromeWebStore = new(name: "viewOnChromeWebStore", text: "View on Chrome Web Store");
     public static readonly MenuLabel RemoveExtension = new(name: "removeExtension", text: "Remove Extension…");
 
-    // The menu bar's own rows (BrowserMacMenuBar, BrowserMacApplicationAction).
+    // The menu bar's own rows (AppMenuAction, StandardMenuAction).
     public static readonly MenuLabel AboutCrest = new(name: "aboutCrest", text: "About Crest");
     public static readonly MenuLabel CheckForUpdates = new(name: "checkForUpdates", text: "Check for Updates…");
     public static readonly MenuLabel SettingsEllipsis = new(name: "settingsEllipsis", text: "Settings…");
