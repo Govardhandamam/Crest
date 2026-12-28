@@ -45,5 +45,12 @@ jobs:
           go() { key 'keystroke "l" using command down'; key "keystroke \"$1\""; key 'key code 36'; sleep 3; }
           customize() { se 'click menu item "Customize Layout…" of menu 1 of menu item "Layout" of menu "View" of menu bar 1'; sleep 2; }
           se 'set frontmost to true'; se 'set position of window 1 to {40, 40}'; se 'set size of window 1 to {1200, 760}'; se 'get {position, size} of every window'
-          key 'keystroke "t" using command down'; go https://example.com/; key 'delay 4'; shot page
-          customize; at 249 66; shot pick1; at 249 66; shot pick2
+          top() { screencapture -x -R40,40,1200,300 "$1.png"; sips -Z 1000 -s format jpeg -s formatOptions 50 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
+          flip() { at 249 66; at 1180 449; at 1040 335; at 1180 449; }
+          done_() { at 1166 98; sleep 2; }
+          key 'keystroke "t" using command down'; go https://example.com/; key 'delay 3'; top a1
+          customize; flip; top a2; done_; top a3
+          customize; flip; top a4; done_; top a5
+          go https://example.org/; key 'delay 2'; top a6
+          key 'keystroke "[" using command down'; key 'delay 2'; top a7
+          key 'keystroke "n" using command down'; key 'delay 3'; shot a8
