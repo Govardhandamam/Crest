@@ -118,6 +118,14 @@ extension BrowserLayoutEditorComponentTile: @MainActor Equatable {
 /// scrolls without laying its live pieces out. It redraws itself when what it
 /// shows changes, never for the pointer.
 private struct BrowserLayoutEditorComponentPicture: View {
+    // MARK: - Types
+
+    /// The Space the pieces show, and whether it shows anything of its own.
+    private struct Subject: Hashable {
+        let spaceID: UUID?
+        let isLocked: Bool
+    }
+
     // MARK: - Variables
 
     let part: BrowserLayoutPart
@@ -145,7 +153,9 @@ private struct BrowserLayoutEditorComponentPicture: View {
     }
 
     private func still(_ content: some View, size: CGSize) -> some View {
-        BrowserLayoutEditorStillPicture {
+        BrowserLayoutEditorStillPicture(
+            subject: Subject(spaceID: pieces.space?.id, isLocked: pieces.isSpaceLocked)
+        ) {
             content
                 .frame(width: size.width, height: size.height)
                 // The Space's ink, as the canvas gives its pieces.

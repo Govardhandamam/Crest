@@ -8,6 +8,9 @@ import SwiftUI
 struct BrowserLayoutEditorStillPicture<Content: View>: NSViewRepresentable {
     // MARK: - Variables
 
+    /// Whose the content is, where it shows something of its own. The image of
+    /// one never stands in for another's while that is drawn.
+    var subject: AnyHashable?
     @ViewBuilder let content: Content
 
     // MARK: - Actions - Hosting
@@ -17,7 +20,9 @@ struct BrowserLayoutEditorStillPicture<Content: View>: NSViewRepresentable {
     }
 
     func updateNSView(_ picture: BrowserLayoutEditorStillPictureView, context: Context) {
-        picture.show(AnyView(content.environment(\.self, context.environment)))
+        // An image shows only where a change ends, never a step on the way.
+        let still = content.transaction { $0.disablesAnimations = true; $0.animation = nil }
+        picture.show(AnyView(still.environment(\.self, context.environment)), of: subject)
     }
 }
 
@@ -36,6 +41,8 @@ final class BrowserLayoutEditorStillPictureView: NSView {
 
     // MARK: - Variables
 
+    /// Whose the content is.
+    private var subject: AnyHashable?
     private let stage = Stage(rootView: AnyView(EmptyView()))
     /// Holds the stage in its window.
     private let wings = NSView()
@@ -72,7 +79,11 @@ final class BrowserLayoutEditorStillPictureView: NSView {
 
     // MARK: - Actions - Drawing
 
-    func show(_ content: AnyView) {
+    func show(_ content: AnyView, of subject: AnyHashable?) {
+        if subject != self.subject {
+            self.subject = subject
+            layer?.contents = nil
+        }
         stage.rootView = content
         redraw()
     }
@@ -115,11 +126,13 @@ final class BrowserLayoutEditorStillPictureView: NSView {
         wings.layoutSubtreeIfNeeded()
         wings.displayIfNeeded()
         guard let live = stage.layer else { return }
+        let subject = subject
         BrowserLayoutEditorStillCamera.shared?.draw(
             live, scale: window.backingScaleFactor,
             colors: window.colorSpace?.cgColorSpace ?? CGColorSpaceCreateDeviceRGB()
         ) { [weak self] image in
-            self?.layer?.contents = image
+            guard let self, self.subject == subject else { return }
+            layer?.contents = image
         }
     }
 
