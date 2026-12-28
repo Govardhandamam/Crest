@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "pip-mute-button",
+    "development": "palette-right-arrow-fills-row-url",
     "nightly": "docked-toolbar-space-theme"
   }
 }
