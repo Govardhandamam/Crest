@@ -49,7 +49,7 @@ private struct BrowserSidebarReorderCardsModifier: ViewModifier {
         let contentSpace = scrollContentSpace
         content
             .environment(\.browserSidebarUsesVirtualRowGeometry, true)
-            .onGeometryChange(for: CGRect.self) { proxy in
+            .lagGeometryChange(for: CGRect.self) { proxy in
                 if let contentSpace {
                     proxy.frame(in: contentSpace)
                 } else {

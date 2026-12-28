@@ -111,7 +111,7 @@ struct BrowserUtilityListContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .clipped()
-        .onGeometryChange(for: CGFloat.self) { proxy in
+        .lagGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
         } action: { width in
             pageSlide.width = width

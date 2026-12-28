@@ -130,7 +130,7 @@ private struct BrowserTabPreviewCardSlot: View {
                         \.browserTabPreviewTakesKeyboard,
                         !target.isHeldByTouch && !target.context.capabilities.supportsTouch
                     )
-                    .onGeometryChange(for: CGSize.self) {
+                    .lagGeometryChange(for: CGSize.self) {
                         $0.size
                     } action: {
                         cardSize = $0

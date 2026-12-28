@@ -72,7 +72,7 @@ struct BrowserPinnedTileGlideSlice: View {
         Color.clear
             .overlay { BrowserSidebarSelectionGlideSlice(glide: glide) }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .onGeometryChange(for: CGRect.self) { proxy in
+            .lagGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
             } action: { frame in
                 tile.frame = frame

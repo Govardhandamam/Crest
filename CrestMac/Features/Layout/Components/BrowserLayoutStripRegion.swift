@@ -47,7 +47,7 @@ struct BrowserLayoutStripRegion: ViewModifier {
                 }
                 geometry.register(holder: id, edge: edge)
             }
-            .onGeometryChange(for: CGRect?.self) { proxy in
+            .lagGeometryChange(for: CGRect?.self) { proxy in
                 isActive ? proxy.frame(in: BrowserSidebarReorderSpace.globalSpace) : nil
             } action: { frame in
                 guard let frame else {

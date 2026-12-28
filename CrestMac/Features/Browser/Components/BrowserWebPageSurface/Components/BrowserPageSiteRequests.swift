@@ -41,7 +41,7 @@ struct BrowserPageSiteRequests: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .onGeometryChange(for: CGFloat.self) {
+        .lagGeometryChange(for: CGFloat.self) {
             $0.size.height
         } action: {
             depthChanged($0)

@@ -106,7 +106,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
                 CrestSpaceIconPickerShape(style: style).fill(.ultraThinMaterial)
             }
         }
-        .onGeometryChange(for: CGRect.self) {
+        .lagGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: {
             viewport = $0

@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        set: ['still still,nogeo', 'still,nogeo,nogrip still,eager,nogeo', 'scroll,eager,nogeo scroll,eager,nogeo,nogrip']
+        set: ['quiet quiet,nogeo quiet,nogeo,nogrip', 'image image,nogeo image,nogeo,nogrip', 'nocomp nopresets nocomp,nopresets,nogeo,nogrip']
     env:
       SET: ${{ matrix.set }}
     steps:

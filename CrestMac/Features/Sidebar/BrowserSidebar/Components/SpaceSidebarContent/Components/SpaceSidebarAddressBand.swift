@@ -89,7 +89,7 @@ struct SpaceSidebarAddressBand: View {
             SpacePagerSettlement.standardAnimation.unlessReducingMotion(reduceMotion),
             value: isEditing.wrappedValue ? nil : text.wrappedValue
         )
-        .onGeometryChange(for: Bool.self) {
+        .lagGeometryChange(for: Bool.self) {
             $0.size.width >= BrowserSidebarAddressFieldMetrics.copyURLButtonMinimumWidth
         } action: { hasRoom in
             if hasRoomForCopyURLButton != hasRoom {

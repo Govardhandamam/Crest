@@ -34,7 +34,7 @@ struct SiteControlsView<ExtensionTiles: View, ExtensionsPage: View>: View {
                     }
                     .scrollBounceBehavior(.basedOnSize)
                 }
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { model.rootHeight = $0 }
+                .lagGeometryChange(for: CGFloat.self, of: \.size.height) { model.rootHeight = $0 }
                 .transition(transition(edge: .leading))
             } else {
                 // A sheet shows what fits its height and scrolls to the rest.

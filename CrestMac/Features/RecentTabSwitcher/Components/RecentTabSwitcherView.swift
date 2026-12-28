@@ -36,7 +36,7 @@ struct RecentTabSwitcherView: View {
         .onContinuousHover(coordinateSpace: .named(RecentTabSwitcherMetrics.coordinateSpace)) { phase in
             if case .active(let point) = phase { model.pointerMoved(to: point) }
         }
-        .onGeometryChange(for: CGRect.self) {
+        .lagGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: {
             model.panelFrame = $0
@@ -103,7 +103,7 @@ private struct RecentTabSwitcherCard: View {
             .anchorPreference(key: RecentTabSwitcherCardBounds.self, value: .bounds) { [index: $0] }
         }
         .buttonStyle(.plain)
-        .onGeometryChange(for: CGRect.self) {
+        .lagGeometryChange(for: CGRect.self) {
             $0.frame(in: .named(RecentTabSwitcherMetrics.coordinateSpace))
         } action: {
             model.cardFrames[index] = $0

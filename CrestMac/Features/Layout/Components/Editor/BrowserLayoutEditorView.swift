@@ -56,7 +56,7 @@ struct BrowserLayoutEditorView: View {
             }
         }
         .coordinateSpace(.named(Self.space))
-        .onGeometryChange(for: CGRect.self) {
+        .lagGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: {
             session.stage = ($0, layoutDirection)

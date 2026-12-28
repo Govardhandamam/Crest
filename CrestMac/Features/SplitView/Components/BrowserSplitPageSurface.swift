@@ -104,7 +104,7 @@ struct BrowserSplitPageSurface: View {
                     BrowserExtensionSidePanelCard(host: model.extensionSidePanel, panel: panel)
                         // The carry gesture must be able to tell the panel
                         // divider from a card divider.
-                        .onGeometryChange(for: CGRect.self) { proxy in
+                        .lagGeometryChange(for: CGRect.self) { proxy in
                             proxy.frame(in: BrowserSplitCardFrameRegistry.coordinateSpace)
                         } action: {
                             panelFrame = $0
@@ -127,7 +127,7 @@ struct BrowserSplitPageSurface: View {
         // Declared here, on the same view the monitor spans, so a registered card
         // frame and a converted event location share an origin by construction.
         .coordinateSpace(BrowserSplitCardFrameRegistry.coordinateSpace)
-        .onGeometryChange(for: CGPoint.self) { proxy in
+        .lagGeometryChange(for: CGPoint.self) { proxy in
             proxy.frame(in: .global).origin
         } action: { origin in
             surfaceOrigin = origin

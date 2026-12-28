@@ -133,7 +133,7 @@ private struct LagGeo: ViewModifier {
     let act: (CGFloat) -> Void
     func body(content: Content) -> some View {
         if LagProbe.has("nogeo") { content } else {
-            content.onGeometryChange(for: CGFloat.self) { [titleHeight] tile in
+            content.lagGeometryChange(for: CGFloat.self) { [titleHeight] tile in
                 min(tile.size.height, max(0, titleHeight - tile.frame(in: .scrollView).minY))
             } action: { act($0) }
         }

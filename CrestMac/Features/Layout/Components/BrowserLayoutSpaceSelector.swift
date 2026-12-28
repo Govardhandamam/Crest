@@ -74,7 +74,7 @@ struct BrowserLayoutSpaceSelector: View {
             .allowsHitTesting(!isStill)
             .onHover { isHovering = $0 }
         }
-        .onGeometryChange(for: CGRect.self) {
+        .lagGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: { frame in
             self.frame = frame

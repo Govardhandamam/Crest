@@ -113,7 +113,7 @@ struct BrowserLibraryFilters: View {
                 .transition(.opacity)
             }
         }
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+        .lagGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .animation(CrestMotion.surface.unlessReducingMotion(reduceMotion), value: chips)
         .padding(.horizontal, BrowserSidebarMetrics.layerInset)
         .padding(.vertical, CrestSpacing.extraSmall)

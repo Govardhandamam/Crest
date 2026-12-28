@@ -57,7 +57,7 @@ struct BrowserSidebarSplitGroupRow: View {
         }
         // The row is as wide listed as it is in one row, so what it shows never
         // changes the answer.
-        .onGeometryChange(for: Bool.self) { proxy in
+        .lagGeometryChange(for: Bool.self) { proxy in
             leastWidth.map { proxy.size.width >= $0 } ?? true
         } action: { fits in
             fitsOneRow = fits

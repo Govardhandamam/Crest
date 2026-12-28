@@ -86,7 +86,7 @@ struct BrowserFolderTabCard: View {
         .onChange(of: ownOpenGroup) { previous, current in
             if current == nil, previous?.returnsToCard == true { hasSpokenFocus = true }
         }
-        .onGeometryChange(for: CGRect.self) { proxy in
+        .lagGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: .global)
         } action: { [place] frame in
             place.measuredFrame = frame

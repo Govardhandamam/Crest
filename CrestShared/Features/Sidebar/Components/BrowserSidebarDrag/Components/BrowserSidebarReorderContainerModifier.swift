@@ -225,7 +225,7 @@ private struct BrowserSidebarReorderRowGeometryObserver: ViewModifier {
             content
         } else {
             content
-                .onGeometryChange(for: BrowserSidebarReorderRow?.self) { proxy in
+                .lagGeometryChange(for: BrowserSidebarReorderRow?.self) { proxy in
                     // Availability participates in the measured value so an
                     // unchanged frame is registered again when its Space returns.
                     guard isMeasured else { return nil }
@@ -328,7 +328,7 @@ struct BrowserSidebarLandingReadinessObserver: ViewModifier {
                     Color.clear
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
-                        .onGeometryChange(for: UUID?.self) { proxy in
+                        .lagGeometryChange(for: UUID?.self) { proxy in
                             proxy.size.height > 0 ? landingRevealID : nil
                         } action: { id in
                             if let id { state.landing.rowIsReady(id) }

@@ -255,7 +255,7 @@ struct BrowserDownloadRowLabel<Picture: View>: View {
         .padding(.trailing, CrestSpacing.extraSmall)
         .padding(.vertical, CrestSpacing.small)
         .contentShape(.rect)
-        .onGeometryChange(for: CGFloat.self) { proxy in
+        .lagGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.width
         } action: { width in
             availableWidth = width

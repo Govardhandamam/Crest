@@ -69,7 +69,7 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
         // Where the card and its controls stand once they settle, for a shell
         // that keeps what lies under them from taking the pointer. Their
         // motion never moves their frame.
-        .onGeometryChange(for: CGRect.self) {
+        .lagGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: {
             reportFrame($0)
@@ -155,7 +155,7 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
         // Measured outside the card's own scales, which leave its frame
         // where it was laid out. A card that follows the shared motion never
         // grows from its frame, so only one that grows is measured.
-        .onGeometryChange(for: CGRect.self) { proxy in
+        .lagGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: .named(Self.layoutSpaceName))
         } action: { frame in
             guard state.motionState == nil else { return }
@@ -268,7 +268,7 @@ private struct BrowserPeekLinkMenuPreview<Anchor: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGSize.self) { proxy in
+            .lagGeometryChange(for: CGSize.self) { proxy in
                 proxy.size
             } action: { newSize in
                 size = newSize

@@ -56,3 +56,68 @@ import AppKit
         if let path, let h = FileHandle(forWritingAtPath: path) { h.seekToEndOfFile(); h.write(Data(line.utf8)); try? h.close() }
     }
 }
+
+import SwiftUI
+
+/// Temporary: the geometry reports a picture can do without.
+private struct LagReport<T: Equatable & Sendable>: ViewModifier {
+    let transform: @Sendable (GeometryProxy) -> T
+    let action: (T, T) -> Void
+    @Environment(\.browserLayoutIsPicture) private var isPicture
+    func body(content: Content) -> some View {
+        if isPicture, LagProbe.has("quiet") {
+            content
+        } else {
+            content.onGeometryChange(for: T.self, of: transform) { old, new in
+                if isPicture { LagProbe.count("picture.report") }
+                action(old, new)
+            }
+        }
+    }
+}
+extension View {
+    func lagGeometryChange<T: Equatable & Sendable>(
+        for type: T.Type, of transform: @escaping @Sendable (GeometryProxy) -> T, action: @escaping (T) -> Void
+    ) -> some View { modifier(LagReport(transform: transform, action: { action($1) })) }
+    func lagGeometryChange<T: Equatable & Sendable>(
+        for type: T.Type, of transform: @escaping @Sendable (GeometryProxy) -> T, action: @escaping (T, T) -> Void
+    ) -> some View { modifier(LagReport(transform: transform, action: action)) }
+}
+
+/// Temporary: content drawn once into an image.
+struct LagImage<Content: View>: View {
+    let content: Content
+    let fills: Bool
+    @Environment(\.self) private var environment
+    @State private var image: NSImage?
+    var body: some View {
+        if let image {
+            if fills { Image(nsImage: image).resizable() } else { Image(nsImage: image) }
+        } else {
+            content.background {
+                GeometryReader { proxy in
+                    Color.clear.onAppear {
+                        let size = proxy.size
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { draw(size) }
+                    }
+                }
+            }
+        }
+    }
+    private func draw(_ size: CGSize) {
+        let start = CACurrentMediaTime()
+        let host = NSHostingView(rootView: AnyView(content.frame(width: size.width, height: size.height).environment(\.self, environment)))
+        host.safeAreaRegions = []
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.backgroundColor = .clear
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        let made = NSImage(size: size)
+        made.addRepresentation(rep)
+        image = made
+        print("LAGIMAGE \(size) \(rep.pixelsWide) \((CACurrentMediaTime() - start) * 1000) ms")
+    }
+}

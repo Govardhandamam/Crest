@@ -99,7 +99,7 @@ struct BrowserSidebarWidgetDeck: View {
     private func measured(_ face: some View, isFront: Bool) -> some View {
         face
             .fixedSize(horizontal: false, vertical: isFront)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { updateActiveCardHeight($0, isFront: isFront) }
+            .lagGeometryChange(for: CGFloat.self, of: \.size.height) { updateActiveCardHeight($0, isFront: isFront) }
             .transition(.opacity)
     }
 

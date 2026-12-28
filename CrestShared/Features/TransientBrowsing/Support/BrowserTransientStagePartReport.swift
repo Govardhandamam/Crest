@@ -9,7 +9,7 @@ struct BrowserTransientStagePartReport: ViewModifier {
 
     func body(content: Content) -> some View {
         if let report {
-            content.onGeometryChange(for: CGRect.self) {
+            content.lagGeometryChange(for: CGRect.self) {
                 $0.frame(in: .named(BrowserTransientStagePart.spaceName))
             } action: {
                 report(part, $0)

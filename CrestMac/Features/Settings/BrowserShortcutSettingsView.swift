@@ -48,7 +48,7 @@ private struct BrowserShortcutSettingsContent: View {
             }
         }
         .frame(maxWidth: BrowserSettingsLayout.formColumnWidth, maxHeight: .infinity, alignment: .topLeading)
-        .onGeometryChange(for: Bool.self) {
+        .lagGeometryChange(for: Bool.self) {
             $0.size.width < BrowserShortcutSettingsMetrics.narrowPageWidth
         } action: {
             isNarrow = $0

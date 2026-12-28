@@ -150,7 +150,7 @@ struct BrowserFolderPreviewCard: View {
                             .environment(\.browserSidebarRowJoinsReorder, isHiddenInSidebar(tab))
                     }
                 }
-                .onGeometryChange(for: CGFloat.self) {
+                .lagGeometryChange(for: CGFloat.self) {
                     $0.size.height
                 } action: {
                     listHeight = $0

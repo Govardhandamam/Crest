@@ -19,7 +19,7 @@ struct BrowserTabPreviewColumn: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGRect.self) {
+            .lagGeometryChange(for: CGRect.self) {
                 $0.frame(in: .global)
             } action: { frame in
                 sidebarInteraction?.tabPreview.set(column: frame, by: holder)

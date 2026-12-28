@@ -21,7 +21,7 @@ struct BrowserLayoutSelectionPlace: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGRect.self) { proxy in
+            .lagGeometryChange(for: CGRect.self) { proxy in
                 let frame = proxy.frame(in: .global)
                 guard let visible = proxy.bounds(of: .scrollView) else { return frame }
                 return frame.intersection(visible.offsetBy(dx: frame.minX, dy: frame.minY))
@@ -69,7 +69,7 @@ struct BrowserLayoutSelectionRoom: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGRect.self) { proxy in
+            .lagGeometryChange(for: CGRect.self) { proxy in
                 let frame = proxy.frame(in: .global)
                 guard let visible = proxy.bounds(of: .scrollView) else { return frame }
                 return frame.intersection(visible.offsetBy(dx: frame.minX, dy: frame.minY))

@@ -105,7 +105,7 @@ struct BrowserSplitCardView: View {
                 onFocusRequest()
             }
         }
-        .onGeometryChange(for: CGRect.self) { proxy in
+        .lagGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: BrowserSplitCardFrameRegistry.coordinateSpace)
         } action: { frame in
             cardFrames.register(frame, for: tab.id, owner: frameOwner)

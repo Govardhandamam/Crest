@@ -76,7 +76,7 @@ struct BrowserSidebarNavigationControls<LeadingAccessory: View, TrailingAccessor
                 maxWidth: accessories == .none ? nil : .infinity,
                 alignment: .trailing
             )
-            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+            .lagGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     }
 
     private var strip: some View {

@@ -29,7 +29,7 @@ struct BrowserLayoutRow: View {
             ForEach(pieces) { piece in
                 BrowserLayoutPieceView(piece: piece, form: form, context: context)
                     .accessibilityHidden(folded.contains(piece.id))
-                    .onGeometryChange(for: Bool.self) { proxy in
+                    .lagGeometryChange(for: Bool.self) { proxy in
                         // Past either end, as a right-to-left row folds them
                         // to its other side.
                         abs(proxy.frame(in: .named(Self.space)).minX) > BrowserLayoutRowFit.foldedOffset / 2

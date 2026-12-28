@@ -106,7 +106,7 @@ struct BrowserSpaceBoardViewportProbe: View {
 
     var body: some View {
         Color.clear
-            .onGeometryChange(for: CGRect.self) { proxy in
+            .lagGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
             } action: { [geometry = drag.rows.sidebarReorderState.geometry] frame in
                 geometry.register(sidebarViewport: frame, for: id)

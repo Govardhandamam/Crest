@@ -615,6 +615,8 @@ struct LagStill<Content: View>: View {
     var body: some View {
         if LagProbe.has("still") {
             LagStillHost(content: content, fills: fills)
+        } else if LagProbe.has("image") {
+            LagImage(content: content, fills: fills)
         } else { content }
     }
 }

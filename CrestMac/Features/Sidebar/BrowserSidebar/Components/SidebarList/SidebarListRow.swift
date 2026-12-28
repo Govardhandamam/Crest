@@ -82,7 +82,7 @@ private struct SidebarListRowHeight: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if let didResize {
-            content.onGeometryChange(for: CGFloat.self) {
+            content.lagGeometryChange(for: CGFloat.self) {
                 $0.size.height
             } action: { height in
                 didResize(height)

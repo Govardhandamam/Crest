@@ -73,7 +73,7 @@ struct BrowserLayoutStripZone: ViewModifier {
                 }
             }
             .animation(CrestMotion.selection.unlessReducingMotion(reduceMotion), value: isOutlined)
-            .onGeometryChange(for: Measure?.self) { proxy in
+            .lagGeometryChange(for: Measure?.self) { proxy in
                 guard let target else { return nil }
                 let frame = proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
                 let inset = min(leadingInset, runsAcross ? frame.width : frame.height)

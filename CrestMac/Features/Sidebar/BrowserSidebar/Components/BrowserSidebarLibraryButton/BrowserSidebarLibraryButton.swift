@@ -129,7 +129,7 @@ struct BrowserSidebarLibraryButton: View {
             .anchorPreference(key: BrowserSidebarLibraryFlyout.CornerAnchor.self, value: .bounds) {
                 carriesDownloads ? BrowserSidebarLibraryFlyout.Corner(bounds: $0, form: form) : nil
             }
-            .onGeometryChange(for: CGRect.self) { proxy in
+            .lagGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
             } action: { frame in
                 // A finished download flies to the real button, never to a

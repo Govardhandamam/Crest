@@ -55,7 +55,7 @@ struct BrowserCredentialChromePlacement<Content: View>: View {
             inset: metrics.chromeInset
         )
         return content(metrics.narrowingFillPrompt(to: anchoredWidth(field)))
-            .onGeometryChange(for: CGSize.self) { proxy in
+            .lagGeometryChange(for: CGSize.self) { proxy in
                 proxy.size
             } action: { size in
                 promptSize = size
@@ -77,7 +77,7 @@ struct BrowserCredentialChromePlacement<Content: View>: View {
                 maxHeight: .infinity,
                 alignment: .topLeading
             )
-            .onGeometryChange(for: CGSize.self) { proxy in
+            .lagGeometryChange(for: CGSize.self) { proxy in
                 proxy.size
             } action: { size in
                 pageSize = size

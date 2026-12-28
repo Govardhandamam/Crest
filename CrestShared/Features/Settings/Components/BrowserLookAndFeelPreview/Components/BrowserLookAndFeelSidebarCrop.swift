@@ -99,7 +99,7 @@ struct BrowserLookAndFeelSidebarCrop: View {
         .padding(.top, CrestSpacing.medium)
         .padding(.bottom, CrestSpacing.large)
         .fixedSize(horizontal: false, vertical: true)
-        .onGeometryChange(for: CGFloat.self, of: \.size.height) { newHeight in
+        .lagGeometryChange(for: CGFloat.self, of: \.size.height) { newHeight in
             if abs(sidebarContentHeight - newHeight) > 0.5 {
                 sidebarContentHeight = newHeight
             }

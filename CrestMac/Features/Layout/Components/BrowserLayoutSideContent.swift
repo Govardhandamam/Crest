@@ -136,7 +136,7 @@ struct BrowserLayoutSideContent: View {
                 BrowserLayoutSpaceLead(context: context.sidebar)
             }
         }
-        .onGeometryChange(for: CGFloat.self) {
+        .lagGeometryChange(for: CGFloat.self) {
             $0.size.width
         } action: {
             givenWidth = $0
