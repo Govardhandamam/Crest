@@ -37,19 +37,21 @@ final class BrowserLayoutEditorStillPictureView: NSView {
     // MARK: - Variables
 
     private let stage = Stage(rootView: AnyView(EmptyView()))
-    /// Holds the stage, and is never shown: a view draws only in a window.
+    /// Holds the stage in its window.
+    private let wings = NSView()
+    /// Never shown: a view draws only in a window.
     private let backstage = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
-    /// Whether the image is being drawn, which lays the content out itself.
+    /// Whether the image is due to be drawn again.
+    private var isStale = false
+    /// Whether it is being drawn, which lays the content out itself.
     private var isDrawing = false
-
-    override var wantsUpdateLayer: Bool { true }
 
     // MARK: - Initializers
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layerContentsRedrawPolicy = .onSetNeedsDisplay
+        layerContentsRedrawPolicy = .never
         setAccessibilityElement(false)
         stage.safeAreaRegions = []
         stage.sizingOptions = []
@@ -58,7 +60,9 @@ final class BrowserLayoutEditorStillPictureView: NSView {
         backstage.isExcludedFromWindowsMenu = true
         backstage.backgroundColor = .clear
         backstage.isOpaque = false
-        backstage.contentView = stage
+        wings.wantsLayer = true
+        wings.addSubview(stage)
+        backstage.contentView = wings
     }
 
     @available(*, unavailable)
@@ -79,28 +83,41 @@ final class BrowserLayoutEditorStillPictureView: NSView {
         if changes { redraw() }
     }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        redraw()
+    }
+
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         redraw()
     }
 
+    /// Draws the image once, however many changes come together, and outside
+    /// Core Animation's own pass, which the camera can't draw in.
     private func redraw() {
-        guard !isDrawing else { return }
-        needsDisplay = true
+        guard !isStale, !isDrawing else { return }
+        isStale = true
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in
+            MainActor.assumeIsolated { self?.draw() }
+        }
     }
 
-    override func updateLayer() {
+    private func draw() {
+        isStale = false
         guard let window, !bounds.isEmpty else { return }
         isDrawing = true
         defer { isDrawing = false }
         // On the screen the image shows on, so it is drawn at that screen's
         // scale and in its colours.
         backstage.setFrame(CGRect(origin: window.frame.origin, size: bounds.size), display: false)
-        stage.layoutSubtreeIfNeeded()
-        guard let image = stage.bitmapImageRepForCachingDisplay(in: stage.bounds) else { return }
-        stage.cacheDisplay(in: stage.bounds, to: image)
-        layer?.contents = image.cgImage
-        layer?.contentsScale = window.backingScaleFactor
+        stage.frame = wings.bounds
+        wings.layoutSubtreeIfNeeded()
+        wings.displayIfNeeded()
+        guard let live = stage.layer else { return }
+        layer?.contents = BrowserLayoutEditorStillCamera.shared?.picture(
+            of: live, scale: window.backingScaleFactor,
+            colors: window.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB))
     }
 
     // MARK: - Actions - Input
