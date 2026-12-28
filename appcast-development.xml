@@ -6,30 +6,28 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.14.3</title>
-            <pubDate>Mon, 28 Dec 2026 01:05:34 +0000</pubDate>
+            <title>0.14.4</title>
+            <pubDate>Mon, 28 Dec 2026 02:03:28 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>2061</sparkle:version>
-            <sparkle:shortVersionString>0.14.3</sparkle:shortVersionString>
+            <sparkle:version>2062</sparkle:version>
+            <sparkle:shortVersionString>0.14.4</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
 ### Improved
 
-- Crest keeps your Spaces, history and closed tabs in separate files and saves only what changed, so browsing with a large history writes far less to your disk. The first launch moves your library, which can take a few seconds.
-- A damaged history or closed tabs file no longer keeps Crest from opening. Crest puts its last good copy back and keeps your Spaces and tabs as they are.
-- If you go back to an earlier version of Crest, it opens a copy of your library from the last day, and what you change there comes back when you update again. A later release removes this copy.
+- The first iCloud sync of a large library finishes much sooner and keeps Crest responsive, because what arrives is added together instead of a few items at a time.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.14.3/) · [View all changes](https://github.com/crest-browser/Crest/compare/31db64daaada4c9c9e559de63b10c2b5c5f535d2...3b9145cfa68b857459ef6116d1a46375568bc4b0) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.14.3-2026-12-28-2061-r1061.1/Installer-Crest-0.14.3-development-2026-12-28-3b9145c.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.14.4/) · [View all changes](https://github.com/crest-browser/Crest/compare/3b9145cfa68b857459ef6116d1a46375568bc4b0...682c8026f4de04701acafba2d2324f1a685043d7) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.14.4-2026-12-28-2062-r1062.1/Installer-Crest-0.14.4-development-2026-12-28-682c802.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.14.3-2026-12-28-2061-r1061.1/Installer-Crest-0.14.3-development-2026-12-28-3b9145c.dmg" length="445220341" type="application/octet-stream" sparkle:edSignature="bRR9hXhm/im7FZVyajMy/uKV46hMr5yu/UcjU6LRs5qErO4JXx8itWo21b6U+s3lGgUoV97Z4fvuSvfFYBi5BQ=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.14.4-2026-12-28-2062-r1062.1/Installer-Crest-0.14.4-development-2026-12-28-682c802.dmg" length="445237749" type="application/octet-stream" sparkle:edSignature="6S0YyVBX/05mHHTZfEUr7uEDUByh+sTaHc5jGnjKoXJGHval7wYtXXuDY369sItttZZwXKxygCRgsuca+mhfDg=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -91,6 +89,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: nwtOJkxom15J05ez11v2sxC5l/06jF40QXV8xgnGLs5Hj2QjCtVi0jwcB2K8MR7we5vOoZmfw/2l51UQs3RPCQ==
-length: 7300
+edSignature: VkzvEsxoMvt+jUbkyeYWh+IBG9gAPcWYLdvKkk4+cj/LZwNOWON/Ty1+v2CPQfVpY3FOjEd13eilRrbGVQGkCQ==
+length: 6887
 -->
