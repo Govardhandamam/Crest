@@ -20,6 +20,7 @@ case "wheel":
     post(.mouseMoved, at(2))
     for _ in 0..<10 { CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(Double(a[4])! / 10), wheel2: 0, wheel3: 0)?.post(tap: .cghidEventTap); usleep(20000) }
 case "scroll":
+    post(.mouseMoved, at(2))
     let total = Double(a[4])!, secs = Double(a[5])!, n = Int(secs * 120)
     var sent = 0.0
     let t0 = CFAbsoluteTimeGetCurrent()

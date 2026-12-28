@@ -61,7 +61,7 @@ struct BrowserLayoutEditorActionTile: View {
         .padding(.top, BrowserLayoutEditorTray.badgeReach)
         .modifier(BrowserLayoutEditorTitleCut(depth: covered))
         .overlay {
-            if covered < Self.plateFoot {
+            if covered < Self.plateFoot, !LagProbe.has("nogrip") {
                 BrowserLayoutEditorTileGrip(
                     part: part, lifts: takesChanges && !isPlaced, session: session,
                     click: press, hoverChanged: { isHovering = $0 }
@@ -69,14 +69,12 @@ struct BrowserLayoutEditorActionTile: View {
                 .padding(.top, covered)
             }
         }
-        .onGeometryChange(for: CGFloat.self) { [titleHeight, off = LagProbe.has("nogeo")] tile in
-            off ? 0 : min(tile.size.height, max(0, titleHeight - tile.frame(in: .scrollView).minY))
-        } action: { depth in
+        .modifier(LagGeo(titleHeight: titleHeight) { depth in
             LagProbe.count("action.covered")
             covered = depth
             // The pointer never leaves a grip that is taken away.
             if depth >= Self.plateFoot { isHovering = false }
-        }
+        })
         .animation(CrestMotion.hover, value: isHovering)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(part.title))
@@ -126,6 +124,18 @@ private struct BrowserLayoutEditorTitleCut: ViewModifier {
             }
         } else {
             content
+        }
+    }
+}
+
+private struct LagGeo: ViewModifier {
+    let titleHeight: CGFloat
+    let act: (CGFloat) -> Void
+    func body(content: Content) -> some View {
+        if LagProbe.has("nogeo") { content } else {
+            content.onGeometryChange(for: CGFloat.self) { [titleHeight] tile in
+                min(tile.size.height, max(0, titleHeight - tile.frame(in: .scrollView).minY))
+            } action: { act($0) }
         }
     }
 }

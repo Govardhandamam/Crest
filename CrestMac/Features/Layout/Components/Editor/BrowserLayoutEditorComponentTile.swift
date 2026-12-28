@@ -78,9 +78,9 @@ struct BrowserLayoutEditorComponentTile: View {
         .frame(width: width)
         .contentShape(Rectangle())
         .overlay {
-            BrowserLayoutEditorTileGrip(
+            if !LagProbe.has("nogrip") { BrowserLayoutEditorTileGrip(
                 part: part, lifts: takesMore, session: session,
-                click: takesMore ? { session.add(part) } : nil, hoverChanged: { isHovering = $0 })
+                click: takesMore ? { session.add(part) } : nil, hoverChanged: { isHovering = $0 }) }
         }
         .animation(CrestMotion.hover, value: isHovering)
         .accessibilityElement(children: .ignore)

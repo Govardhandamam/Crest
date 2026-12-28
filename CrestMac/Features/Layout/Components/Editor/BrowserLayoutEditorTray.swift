@@ -114,7 +114,13 @@ struct BrowserLayoutEditorTray: View {
     /// The presets, the components and the actions, scrolling where the
     /// place is short.
     private var left: some View {
-        scrolling(isCanvas: true) { catalog }
+        Group {
+            if LagProbe.has("own") {
+                LagOwnHost(content: AnyView(scrolling(isCanvas: true) { catalog }))
+            } else {
+                scrolling(isCanvas: true) { catalog }
+            }
+        }
     }
 
     /// A switch between the components and the settings, which take turns
@@ -143,10 +149,12 @@ struct BrowserLayoutEditorTray: View {
     /// The presets, then the components in their groups, then the actions.
     private var catalog: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.extraLarge) {
+            if !LagProbe.has("nopresets") {
             section {
                 Text("Presets").crestCapsLabel()
             } content: {
                 presets
+            }
             }
             section {
                 // The hint stands beside the title, or under it where the
@@ -162,7 +170,7 @@ struct BrowserLayoutEditorTray: View {
                     }
                 }
             } content: {
-                components
+                if LagProbe.has("nocomp") { Color.clear.frame(height: 700) } else { components }
             }
             BrowserLayoutEditorActions(
                 session: session, takesChanges: takesChanges,
@@ -192,13 +200,7 @@ struct BrowserLayoutEditorTray: View {
         .contentMargins(.bottom, Self.fade, for: .scrollContent)
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.automatic)
-        .mask {
-            VStack(spacing: 0) {
-                Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Self.fade)
-            }
-        }
+        .modifier(LagMask(fade: Self.fade))
         .padding(-Self.badgeReach)
     }
 
@@ -574,5 +576,31 @@ private struct BrowserLayoutEditorTrayStatus: View {
     private static func places(_ piece: LayoutPiece, in session: BrowserLayoutEditorSession) -> Bool {
         guard let shown = session.shown else { return false }
         return ([piece.id] + (piece.actions?.cells ?? []).map(\.id)).contains { BrowserLayoutEdit.holds($0, in: shown) }
+    }
+}
+
+private struct LagMask: ViewModifier {
+    let fade: CGFloat
+    func body(content: Content) -> some View {
+        if LagProbe.has("nomask") { content } else {
+            content.mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: fade)
+                }
+            }
+        }
+    }
+}
+private struct LagOwnHost: NSViewRepresentable {
+    let content: AnyView
+    func makeNSView(context: Context) -> NSHostingView<AnyView> {
+        let v = NSHostingView(rootView: AnyView(content.environment(\.self, context.environment)))
+        v.sizingOptions = []; v.safeAreaRegions = []
+        return v
+    }
+    func updateNSView(_ v: NSHostingView<AnyView>, context: Context) {
+        LagProbe.count("own.update")
+        v.rootView = AnyView(content.environment(\.self, context.environment))
     }
 }

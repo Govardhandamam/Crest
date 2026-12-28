@@ -90,10 +90,33 @@ struct BrowserLayoutEditorActions: View {
         Label(String(localized: shelf.title), systemImage: shelf.symbol)
     }
 
-    private func tiles(_ sections: [LayoutActionSection]) -> some View {
+    @ViewBuilder private func tiles(_ sections: [LayoutActionSection]) -> some View {
+        if LagProbe.has("eager") {
+            VStack(alignment: .leading, spacing: spacing) {
+                ForEach(sections, id: \.section) { section in
+                    title(of: section.section)
+                    Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
+                        ForEach(Array(stride(from: 0, to: section.actions.count, by: columns)), id: \.self) { start in
+                            GridRow {
+                                ForEach(0..<columns, id: \.self) { i in
+                                    if start + i < section.actions.count {
+                                        BrowserLayoutEditorActionTile(
+                                            offer: section.actions[start + i], session: session, takesChanges: takesChanges,
+                                            titleHeight: Self.titleHeight)
+                                    } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else { lazyTiles(sections) }
+    }
+
+    private func lazyTiles(_ sections: [LayoutActionSection]) -> some View {
         LazyVGrid(
             columns: Array(repeating: GridItem(.flexible(), spacing: spacing, alignment: .top), count: columns),
-            alignment: .leading, spacing: spacing, pinnedViews: .sectionHeaders
+            alignment: .leading, spacing: spacing, pinnedViews: LagProbe.has("nopin") ? [] : .sectionHeaders
         ) {
             ForEach(sections, id: \.section) { section in
                 Section {

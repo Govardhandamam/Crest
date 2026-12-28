@@ -34,6 +34,12 @@ jobs:
     if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.build_run != '') }}
     runs-on: blacksmith-6vcpu-macos-26
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        set: ['nomask nogrip nogeo', 'eager nopin own', 'nocomp,nopresets eager,nogeo,nogrip eager,nogeo,nogrip,nomask', 'own,eager own,eager,nogeo own,nogeo']
+    env:
+      SET: ${{ matrix.set }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
