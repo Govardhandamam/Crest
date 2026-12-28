@@ -117,7 +117,7 @@ final class BrowserLayoutEditorStillPictureView: NSView {
         guard let live = stage.layer else { return }
         BrowserLayoutEditorStillCamera.shared?.draw(
             live, scale: window.backingScaleFactor,
-            colors: window.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)
+            colors: window.colorSpace?.cgColorSpace ?? CGColorSpaceCreateDeviceRGB()
         ) { [weak self] image in
             self?.layer?.contents = image
         }

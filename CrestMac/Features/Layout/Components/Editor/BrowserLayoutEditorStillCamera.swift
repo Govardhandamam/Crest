@@ -17,6 +17,9 @@ final class BrowserLayoutEditorStillCamera {
 
     private let device: any MTLDevice
     private let queue: any MTLCommandQueue
+    /// What draws, kept because each new one prepares its shaders again, and
+    /// the colours it draws in.
+    private var renderer: (draws: CARenderer, colors: CGColorSpace)?
 
     // MARK: - Initializers
 
@@ -31,7 +34,7 @@ final class BrowserLayoutEditorStillCamera {
     /// Draws `layer` at `scale` in `colors` into an image a layer can show, and
     /// hands it to `show` once the graphics processor is done with it, which
     /// nothing waits for. Images arrive in the order they are asked for.
-    func draw(_ layer: CALayer, scale: CGFloat, colors: CGColorSpace?, show: @escaping @MainActor (IOSurfaceRef) -> Void) {
+    func draw(_ layer: CALayer, scale: CGFloat, colors: CGColorSpace, show: @escaping @MainActor (IOSurfaceRef) -> Void) {
         let size = layer.bounds.size
         let width = Int((size.width * scale).rounded())
         let height = Int((size.height * scale).rounded())
@@ -49,12 +52,8 @@ final class BrowserLayoutEditorStillCamera {
             let texture = device.makeTexture(descriptor: descriptor, iosurface: surface, plane: 0),
             let end = queue.makeCommandBuffer()
         else { return }
-        var options: [AnyHashable: Any] = [kCARendererMetalCommandQueue: queue]
-        if let colors {
-            options[kCARendererColorSpace] = colors
-            if let profile = colors.copyPropertyList() { IOSurfaceSetValue(surface, kIOSurfaceColorSpace, profile) }
-        }
-        let renderer = CARenderer(mtlTexture: texture, options: options)
+        if let profile = colors.copyPropertyList() { IOSurfaceSetValue(surface, kIOSurfaceColorSpace, profile) }
+        let renderer = renderer(into: texture, colors: colors)
         let frame = CGRect(x: 0, y: 0, width: width, height: height)
         borrow(layer) { layer in
             // Scaled to the image's pixels, and turned over, as the renderer
@@ -84,6 +83,19 @@ final class BrowserLayoutEditorStillCamera {
             DispatchQueue.main.async { show(image) }
         }
         end.commit()
+    }
+
+    /// The renderer, set to draw into `texture`: the one kept, unless the window
+    /// went to a screen with other colours.
+    private func renderer(into texture: any MTLTexture, colors: CGColorSpace) -> CARenderer {
+        if let renderer, renderer.colors == colors {
+            renderer.draws.setDestination(texture)
+            return renderer.draws
+        }
+        let draws = CARenderer(
+            mtlTexture: texture, options: [kCARendererMetalCommandQueue: queue, kCARendererColorSpace: colors])
+        renderer = (draws, colors)
+        return draws
     }
 
     /// Takes `layer` out of its window while `draw` runs, as the renderer draws
