@@ -38,6 +38,7 @@ struct BrowserLayoutEditorActionTile: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
+        let _ = LagProbe.count("action.body")
         VStack(spacing: BrowserLayoutEditorComponentTile.gap) {
             Image(systemName: part.symbol)
                 .font(.system(size: Self.symbolSize, weight: .medium))
@@ -68,9 +69,10 @@ struct BrowserLayoutEditorActionTile: View {
                 .padding(.top, covered)
             }
         }
-        .onGeometryChange(for: CGFloat.self) { [titleHeight] tile in
-            min(tile.size.height, max(0, titleHeight - tile.frame(in: .scrollView).minY))
+        .onGeometryChange(for: CGFloat.self) { [titleHeight, off = LagProbe.has("nogeo")] tile in
+            off ? 0 : min(tile.size.height, max(0, titleHeight - tile.frame(in: .scrollView).minY))
         } action: { depth in
+            LagProbe.count("action.covered")
             covered = depth
             // The pointer never leaves a grip that is taken away.
             if depth >= Self.plateFoot { isHovering = false }

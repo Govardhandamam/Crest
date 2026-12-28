@@ -42,6 +42,7 @@ struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
         override func mouseEntered(with event: NSEvent) {
+            LagProbe.count("grip.entered")
             hoverChanged?(true)
         }
 
@@ -91,6 +92,7 @@ struct BrowserLayoutEditorTileGrip: NSViewRepresentable {
     }
 
     func updateNSView(_ grip: Grip, context: Context) {
+        LagProbe.count("grip.update")
         grip.part = part
         grip.lifts = lifts
         grip.click = click

@@ -70,6 +70,7 @@ struct BrowserLayoutEditorTray: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
+        let _ = LagProbe.count("tray.body")
         VStack(alignment: .leading, spacing: Self.headerGap) {
             header
                 .frame(height: Self.headerHeight)
@@ -472,6 +473,7 @@ private struct BrowserLayoutEditorPresetButton: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
+        let _ = LagProbe.count("preset.body")
         Button(action: apply) {
             VStack(spacing: 6) {
                 BrowserLayoutPresetDiagram(layout: offer.layout, space: space)

@@ -25,6 +25,7 @@ struct BrowserLayoutEditorActions: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
+        let _ = LagProbe.count("actions.body")
         VStack(alignment: .leading, spacing: CrestSpacing.small + 2) {
             HStack(spacing: CrestSpacing.medium) {
                 Text("Actions").crestCapsLabel()

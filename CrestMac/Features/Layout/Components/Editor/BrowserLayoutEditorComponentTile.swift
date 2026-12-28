@@ -51,6 +51,7 @@ struct BrowserLayoutEditorComponentTile: View {
     // MARK: - Actions - Presentation
 
     var body: some View {
+        let _ = LagProbe.count("component.body")
         VStack(spacing: Self.gap) {
             picture
                 // Fades as one image, so a card never shows the one behind it.

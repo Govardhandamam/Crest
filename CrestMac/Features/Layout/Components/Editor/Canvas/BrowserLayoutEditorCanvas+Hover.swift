@@ -113,6 +113,8 @@ extension BrowserLayoutEditorCanvas {
         let tile = tile ?? id.flatMap { measure?.frames.placement(of: $0)?.piece.tileID }
         let lights = tile != hoveredTile
         let changed = id != hovered
+        LagProbe.count("canvas.setHovered")
+        if LagProbe.has("hover"), !changed, !lights { return }
         hovered = id
         hoveredTile = tile
         if lights, let scene, let measure {
@@ -272,6 +274,7 @@ extension BrowserLayoutEditorCanvas {
                 isHeld: isHeld, isAtLimit: isHeld && isAtLimit)
             let view = grips[grip] ?? host(mark)
             grips[grip] = view
+            LagProbe.count("canvas.gripDraw")
             view.rootView = mark
             view.frame = drawn(frame)
             view.alphaValue = resizing == nil || isHeld ? 1 : Self.restingGripOpacity
@@ -335,6 +338,7 @@ extension BrowserLayoutEditorCanvas {
         if !canGrow { growFrame = nil }
         let chip = chip ?? host(content, reportsSize: true)
         self.chip = chip
+        LagProbe.count("canvas.chipDraw")
         chip.rootView = content
         let size = chip.intrinsicContentSize
         let frame = placement.frame
