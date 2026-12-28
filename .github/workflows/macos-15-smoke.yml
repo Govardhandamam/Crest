@@ -3,57 +3,106 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   launch:
-    name: Layout buttons on 0.14.0
+    name: Launch window checks
     runs-on: blacksmith-6vcpu-macos-15
-    timeout-minutes: 15
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+    timeout-minutes: 20
     steps:
-      - name: Hide When Unavailable, on and off again
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: crest-smoke-app
+          path: ${{ runner.temp }}
+          run-id: "52212524435"
+          github-token: ${{ github.token }}
+      - name: Link, Command-Q and restore
         shell: bash
         run: |
           set -uo pipefail
-          cd "$RUNNER_TEMP"; sw_vers; gh release download v0.14.0 -p Installer-Crest-0.14.0.dmg
-          hdiutil attach -nobrowse -readonly -mountpoint "$PWD/dmg" Installer-Crest-0.14.0.dmg >/dev/null; ls dmg
-          mkdir copy; ditto "$(ls -d dmg/*.app | head -1)" copy/Crest.app; app="$PWD/copy/Crest.app"; hdiutil detach dmg >/dev/null
-          exe="$app/Contents/MacOS/$(defaults read "$app/Contents/Info" CFBundleExecutable)"; defaults read "$app/Contents/Info" CFBundleShortVersionString; defaults read "$app/Contents/Info" CFBundleVersion
-          name=sync-layout
-          defaults write "com.pauldavis.crest.isolated.$name" crest.onboarding.completed -bool YES
-          open -n --env CREST_ISOLATED_SESSION=1 --env "CREST_ISOLATED_PERSISTENCE_ID=$name" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args -ApplePersistenceIgnoreState YES
-          sleep 15; pid=$(pgrep -f "$exe" | head -1); echo "pid $pid"
-          P="first process whose unix id is $pid"
-          se() { osascript -e "tell application \"System Events\" to tell ($P)" -e "$1" -e 'end tell' 2>&1 | tail -1; }
-          shot() { screencapture -x "$1.png"; sips -Z ${2:-1100} -s format jpeg -s formatOptions 50 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
-          cat > press.swift <<'SWIFT'
+          cd "$RUNNER_TEMP"; sw_vers; ditto -x -k CrestSmoke.zip smoke; app="$RUNNER_TEMP/smoke/CrestNativeCore.app"; xattr -cr "$app"
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
+          cat > make.py <<'PY'
+          import json, sqlite3, sys, uuid, os
+          folder, spaces = sys.argv[1], int(sys.argv[2])
+          os.makedirs(folder)
+          base = 820097554.0
+          wrap = lambda: {"rawValue": str(uuid.uuid4()).upper()}
+          colors = [{"red": .2, "green": .1, "blue": .1, "alpha": 1}, {"red": .4, "green": .1, "blue": .2, "alpha": 1}, {"red": .8, "green": .6, "blue": .3, "alpha": 1}]
+          def tab(kind, s, i):
+              return {"id": wrap(), "title": f"{kind} page {i} with a title of usual length", "url": f"https://site{i % 90}.example.com/{kind}/{s}/{i}/an-article-with-a-long-address", "symbol": "globe", "placement": "current", "lastActivatedAt": base, "positionModifiedAt": base, "keepsPageLoaded": False}
+          core, history = [], {}
+          for s in range(spaces):
+              ident = wrap()
+              core.append({"id": ident, "profile": {"id": str(uuid.uuid4()).upper()}, "name": f"Space {s}", "symbol": "hammer.fill", "accent": "indigo",
+                  "branding": {"colors": colors, "bannerPattern": "diagonal", "bannerStrength": 1, "readabilityFade": .45, "keepsControlsReadable": True, "themeMode": "banner", "gradientAngle": 0, "showsTexture": False, "iconStyle": "layeredCrest", "crest": {"backplate": "shield", "fieldDivision": "plain", "ordinary": "none", "trim": "line", "symbol": "lion", "chargeLayout": "single", "backplateColorIndex": 0, "secondaryFieldColorIndex": 1, "ordinaryColorIndex": 1, "trimColorIndex": 2, "symbolColorIndex": 2, "edgeColorIndex": 2, "plateScale": 1, "edgeWidth": 0, "divisionCount": 4, "finish": "flat", "ordinaryWidth": 1, "trimWeight": .75, "trimDetail": 12, "chargeScale": 1.2, "chargeOffset": 0, "chargeWeight": "bold", "sheenAngle": 45, "sealTeeth": 12, "showsOutline": False, "depth": "none"}, "renderingVersion": 5, "folderColorIntensity": 0, "textColorMode": "automatic", "hasCustomAppearance": False},
+                  "folders": [], "tabs": [tab("tab", s, i) for i in range(20)], "splitGroups": [], "history": [],
+                  "archivedTabs": [{"tab": tab("closed", s, i), "archivedAt": base, "reason": "closed"} for i in range(200)],
+                  "browsingPreferences": {"searchProvider": "google", "selectedSearchProviderID": "google", "customSearchProviders": [], "searchSuggestionsEnabled": False, "currentTabCleanupPolicy": "after12Hours", "contentBlockingPolicy": "balanced", "dataRetention": {"history": "forever", "archive": "forever", "downloads": "forever"}},
+                  "credentialPreferences": {"isEnabled": True, "syncsCrestPasswordsWithICloud": True, "alsoOffersSaveToSystemPasswords": False}, "accessPolicy": "open", "isSavedTabsExpanded": True})
+              history["history." + ident["rawValue"]] = [{"id": str(uuid.uuid4()).upper(), "url": f"https://site{i % 90}.example.com/visit/{s}/{i}/an-article-with-a-long-address?page={i}", "title": f"Visited page {i} with a title of usual length", "firstVisitedAt": base - i * 300 - 50, "lastVisitedAt": base - i * 300, "visitCount": 1} for i in range(5000)]
+          db = sqlite3.connect(os.path.join(folder, "session.sqlite"))
+          db.execute("CREATE TABLE checkpoint (part TEXT PRIMARY KEY, data BLOB NOT NULL)")
+          parts = {"core": {"spaces": core, "defaultSpaceID": core[0]["id"], "syncedFieldsVersion": 2}, **history}
+          db.executemany("INSERT INTO checkpoint VALUES (?, ?)", [(k, json.dumps(v).encode()) for k, v in parts.items()])
+          db.execute("PRAGMA user_version=1"); db.commit()
+          PY
+          cat > windows.swift <<'SWIFT'
           import CoreGraphics
-          import Foundation
-          let place = CGPoint(x: Double(CommandLine.arguments[1])!, y: Double(CommandLine.arguments[2])!)
-          func send(_ type: CGEventType) {
-              let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: place, mouseButton: .left)
-              event?.setIntegerValueField(.mouseEventClickState, value: type == .mouseMoved ? 0 : 1)
-              event?.post(tap: .cghidEventTap); usleep(120000)
+          let pid = Int32(CommandLine.arguments[1])!
+          let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          for window in windows where window[kCGWindowOwnerPID as String] as? Int32 == pid {
+              let bounds = window[kCGWindowBounds as String] as? [String: Double] ?? [:]
+              guard window[kCGWindowLayer as String] as? Int == 0, (bounds["Height"] ?? 0) > 60 else { continue }
+              print("\(window[kCGWindowNumber as String]!) \(Int(bounds["Width"] ?? 0))x\(Int(bounds["Height"] ?? 0))")
           }
-          send(.mouseMoved); send(.leftMouseDown); send(.leftMouseUp)
-          print("may post:", CGPreflightPostEventAccess())
           SWIFT
-          swiftc -O -o press press.swift
-          at() { ./press $1 $2; sleep 1.2; }
-          key() { osascript -e "tell application \"System Events\" to $1"; sleep 1; }
-          go() { key 'keystroke "l" using command down'; key "keystroke \"$1\""; key 'key code 36'; sleep 3; }
-          customize() { se 'click menu item "Customize Layout…" of menu 1 of menu item "Layout" of menu "View" of menu bar 1'; sleep 2; }
-          se 'set frontmost to true'; se 'set position of window 1 to {40, 40}'; se 'set size of window 1 to {1200, 760}'; se 'get {position, size} of every window'
-          top() { screencapture -x -R40,40,1200,${2:-120} "$1.png"; sips -Z 1000 -s format jpeg -s formatOptions 50 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
-          flip() { at 249 66; at 1180 449; top "$1b" 480; at 1040 335; at 1180 449; top "$1f" 480; }
-          done_() { at 1166 98; sleep 2; }
-          key 'keystroke "t" using command down'; key 'delay 3'; key 'key code 53'; top b1
-          echo "one visit: on and off again"; customize; flip c1; flip c2; done_; top b2
-          echo "two visits"; customize; flip c3; done_; top b3
-          customize; flip c4; done_; top b4
-          go https://example.com/; key 'delay 2'; top b5
-          go https://example.org/; key 'delay 2'; key 'keystroke "[" using command down'; key 'delay 2'; top b6
-          se 'quit' ; osascript -e "tell application \"System Events\" to keystroke \"q\" using command down"; sleep 8; pgrep -f "$exe" || echo "quit"
-          open -n --env CREST_ISOLATED_SESSION=1 --env "CREST_ISOLATED_PERSISTENCE_ID=$name" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args -ApplePersistenceIgnoreState YES
-          sleep 15; pid=$(pgrep -f "$exe" | head -1); P="first process whose unix id is $pid"; se 'set frontmost to true'; se 'set position of window 1 to {40, 40}'; se 'set size of window 1 to {1200, 760}'; top b7
+          swiftc -O -o windows windows.swift
+          folder() { echo "$HOME/Library/Application Support/Crest/ControlPlane/Isolated/$(printf %s "$1" | shasum -a 256 | cut -d' ' -f1)"; }
+          launch() {
+            defaults write "com.pauldavis.crest.isolated.$1" crest.onboarding.completed -bool YES
+            open -n --env CREST_ISOLATED_SESSION=1 --env "CREST_ISOLATED_PERSISTENCE_ID=$1" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args -ApplePersistenceIgnoreState YES
+            pid=""; for _ in $(seq 300); do pid=$(pgrep -f "$app/Contents/MacOS/CrestNativeCore" | head -1); [[ -n "$pid" ]] && break; sleep 0.1; done; echo "launched $1 as $pid"
+          }
+          alive() { kill -0 "$pid" 2>/dev/null; }
+          small() { ./windows "$pid" | grep -E ' 340x1[0-9][0-9]$'; }
+          wait_small() { for _ in $(seq 400); do small && return 0; sleep 0.05; done; echo "NO MESSAGE"; ./windows "$pid"; return 1; }
+          wait_browser() { for _ in $(seq 900); do ./windows "$pid" | awk '{split($2,a,"x"); if (a[2]>450) f=1} END {exit !f}' && return 0; sleep 0.1; done; echo "NO BROWSER"; return 1; }
+          wait_quit() { for i in $(seq 200); do alive || { echo "quit after about $i tenths"; return 0; }; sleep 0.1; done; echo "STILL RUNNING"; return 1; }
+          shot() { screencapture -x -o "$1.png"; sips -Z 900 -s format jpeg -s formatOptions 45 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
+          quit() { osascript -e 'tell application id "com.pauldavis.crest.smoke" to quit' || kill "$pid"; wait_quit; }
+
+          echo "== 1 link while preparing"
+          python3 make.py "$(folder sync-link)" 30; launch sync-link
+          if wait_small; then open -a "$app" "https://example.com/"; echo "link sent; still preparing:"; small || echo "MESSAGE ALREADY GONE"; pgrep -fl "$app/Contents/MacOS/CrestNativeCore"; fi
+          python3 - "$pid" <<'PY'
+          import subprocess, sys, time
+          both = gone = 0
+          end = time.time() + 90
+          while time.time() < end:
+              now = time.time()
+              sizes = [l.split()[1] for l in subprocess.run(["./windows", sys.argv[1]], capture_output=True, text=True).stdout.splitlines()]
+              message = any(z.startswith("340x1") for z in sizes); browser = any(int(z.split("x")[1]) > 450 for z in sizes)
+              if message and browser: both = both or now
+              if browser and not message: gone = now; break
+          print(f"message and browser together for {gone - both if both else 0:.2f} s")
+          PY
+          wait_browser; sleep 10; ./windows "$pid"; shot link; quit
+
+          echo "== 2 Command-Q while preparing"
+          python3 make.py "$(folder sync-quit)" 30; launch sync-quit
+          if wait_small; then
+            osascript -e 'tell application "System Events" to tell (first process whose unix id is '"$pid"') to set frontmost to true' -e 'tell application "System Events" to keystroke "q" using command down'
+            echo "keystroke status $?"; echo "still preparing:"; small || echo "no message window"; wait_quit; ls "$(folder sync-quit)"
+          fi
+          alive && kill "$pid"; sleep 2; for round in 1; do launch sync-quit; wait_browser; sleep 5; ./windows "$pid"; quit; sleep 2; done
+
+          echo "== 3 restore checkpoint"
+          python3 make.py "$(folder sync-restore)" 2
+          for round in 1 2; do launch sync-restore; wait_browser; sleep 25; ./windows "$pid"; quit; sleep 2; done
+          ls "$(folder sync-restore)"; f="$(folder sync-restore)/Library"; rm -f "$f"/spaces.sqlite-*; echo "not a database" > "$f/spaces.sqlite"
+          launch sync-restore; sleep 8; ./windows "$pid"; shot recovery
+          osascript -e 'tell application "System Events" to tell (first process whose unix id is '"$pid"')' -e 'set frontmost to true' -e 'set p to position of window 1' -e 'click at {(item 1 of p) + 107, (item 2 of p) + 199}' -e 'end tell'
+          echo "first press status $?"; sleep 2; shot confirm; ./windows "$pid"
+          osascript -e 'tell application "System Events" to key code 36'
+          echo "second press status $?"; wait_browser; sleep 5; ./windows "$pid"; shot restored; quit
