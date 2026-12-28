@@ -45,12 +45,15 @@ jobs:
           go() { key 'keystroke "l" using command down'; key "keystroke \"$1\""; key 'key code 36'; sleep 3; }
           customize() { se 'click menu item "Customize Layout…" of menu 1 of menu item "Layout" of menu "View" of menu bar 1'; sleep 2; }
           se 'set frontmost to true'; se 'set position of window 1 to {40, 40}'; se 'set size of window 1 to {1200, 760}'; se 'get {position, size} of every window'
-          top() { screencapture -x -R40,40,1200,300 "$1.png"; sips -Z 1000 -s format jpeg -s formatOptions 50 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
-          flip() { at 249 66; at 1180 449; at 1040 335; at 1180 449; }
+          top() { screencapture -x -R40,40,1200,${2:-120} "$1.png"; sips -Z 1000 -s format jpeg -s formatOptions 50 "$1.png" --out "$1.jpg" >/dev/null; echo "SHOT $1 $(base64 -i "$1.jpg" | tr -d '\n')"; }
+          flip() { at 249 66; at 1180 449; top "$1b" 480; at 1040 335; at 1180 449; top "$1f" 480; }
           done_() { at 1166 98; sleep 2; }
-          key 'keystroke "t" using command down'; go https://example.com/; key 'delay 3'; top a1
-          customize; flip; top a2; done_; top a3
-          customize; flip; top a4; done_; top a5
-          go https://example.org/; key 'delay 2'; top a6
-          key 'keystroke "[" using command down'; key 'delay 2'; top a7
-          key 'keystroke "n" using command down'; key 'delay 3'; shot a8
+          key 'keystroke "t" using command down'; key 'delay 3'; key 'key code 53'; top b1
+          echo "one visit: on and off again"; customize; flip c1; flip c2; done_; top b2
+          echo "two visits"; customize; flip c3; done_; top b3
+          customize; flip c4; done_; top b4
+          go https://example.com/; key 'delay 2'; top b5
+          go https://example.org/; key 'delay 2'; key 'keystroke "[" using command down'; key 'delay 2'; top b6
+          se 'quit' ; osascript -e "tell application \"System Events\" to keystroke \"q\" using command down"; sleep 8; pgrep -f "$exe" || echo "quit"
+          open -n --env CREST_ISOLATED_SESSION=1 --env "CREST_ISOLATED_PERSISTENCE_ID=$name" --env CREST_USE_IN_MEMORY_CREDENTIALS=1 "$app" --args -ApplePersistenceIgnoreState YES
+          sleep 15; pid=$(pgrep -f "$exe" | head -1); P="first process whose unix id is $pid"; se 'set frontmost to true'; se 'set position of window 1 to {40, 40}'; se 'set size of window 1 to {1200, 760}'; top b7
