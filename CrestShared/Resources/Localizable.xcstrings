@@ -1792,6 +1792,9 @@
     "Agents can’t use Crest on this device." : {
 
     },
+    "Agents can’t use that command." : {
+
+    },
     "Agents never reach into a private window." : {
 
     },
@@ -7855,6 +7858,16 @@
         }
       }
     },
+    "It uses it from “%@” in the %@ Space." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It uses it from “%1$@” in the %2$@ Space."
+          }
+        }
+      }
+    },
     "Its content is still saved. Update Crest to open it." : {
 
     },
@@ -8173,6 +8186,16 @@
     },
     "Let agents run scripts in pages" : {
 
+    },
+    "Let “%@” use “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let “%1$@” use “%2$@”?"
+          }
+        }
+      }
     },
     "Letter style" : {
 
@@ -15304,6 +15327,9 @@
     "The PDF couldn’t be read." : {
 
     },
+    "The person hasn’t agreed to this command." : {
+
+    },
     "The person hasn’t allowed this agent to use Crest." : {
 
     },
@@ -16983,6 +17009,9 @@
 
     },
     "used %@" : {
+
+    },
+    "Used a command" : {
 
     },
     "Used by %@" : {

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "agents-run-crest-commands",
+      "category": "new",
+      "message": "Agents you allow can run Crest's own commands on a tab they use, such as pinning or duplicating it, and Crest asks you each time before one that clears or closes a lot.",
+      "platforms": ["mac"]
+    }
+  ]
+}
