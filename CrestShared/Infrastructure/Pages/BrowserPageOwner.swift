@@ -394,8 +394,6 @@ extension BrowserPageOwner {
         (activePage?.pageZoom ?? 1).pageZoomPercentage
     }
 
-    func goBack() { activePage?.goBack() }
-    func goForward() { activePage?.goForward() }
     func goBack(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
     func goForward(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
 

@@ -967,15 +967,6 @@ final class BrowserPagePool:
         activePage?.performReload(mode)
     }
 
-    func forceReload() {
-        guard canReloadShownPage() else { return }
-        activePage?.reload()
-    }
-
-    func reloadFromOrigin() {
-        reload(.fromOrigin)
-    }
-
     /// Hosts `opened`, a page an engine opened by itself that the core
     /// adopted for `tab` in this window, keeping its opener, history,
     /// JavaScript state and extension tab identity, as the tab's resident

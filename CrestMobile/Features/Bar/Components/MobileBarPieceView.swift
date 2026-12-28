@@ -71,7 +71,7 @@ struct MobileBarPieceView: View {
     // MARK: - Actions - Drawing the page's buttons
 
     @ViewBuilder private var historyStep: some View {
-        let port = context.historyPort
+        let port = context.historyPort(running: commands)
         let directions = [BrowserSidebarNavigationControl.back, .forward]
         if let direction = directions.first(where: { $0.command == piece.command }) {
             if place.isToolbar {
@@ -118,7 +118,7 @@ struct MobileBarPieceView: View {
             // A system button, which the bar can stand on end; the reload
             // control is a custom view the bar keeps horizontal.
             Button(isLoading ? "Stop" : "Reload", systemImage: isLoading ? "xmark" : piece.symbol) {
-                context.run { pageActions?.reloadOrStop() }
+                context.run { commands?.perform(.reloadOrStop) }
             }
             .disabled(!isAvailable)
             .accessibilityIdentifier(BrowserMobileAccessibilityID.reloadControl)
@@ -126,9 +126,7 @@ struct MobileBarPieceView: View {
             BrowserReloadControl(
                 isLoading: isLoading,
                 isDeveloperMode: place == .address && pageActions?.activeURL?.isLocalDevelopmentAddress == true,
-                reloadOrStop: { pageActions?.reloadOrStop() },
-                reload: { pageActions?.reload() },
-                reloadFromOrigin: { pageActions?.reloadFromOrigin() },
+                perform: { commands?.perform($0) },
                 clearCookiesAndReload: { await pageActions?.clearSiteData(.siteData) },
                 isEnabled: isAvailable,
                 reloadControlSize: place.controlSize,

@@ -66,9 +66,9 @@ struct MobileBarContext {
         pageActions?.activePage?.sitePermissionRequests.current != nil || pageActions?.blockedPopupNotice != nil
     }
 
-    /// The history the shown page walks.
-    var historyPort: BrowserSidebarNavigationPort {
-        BrowserSidebarNavigationPort(pageActions: pageActions, showHistory: { run(showHistory) })
+    /// The history the shown page walks, with the window's `commands`.
+    func historyPort(running commands: MobileCommandActions?) -> BrowserSidebarNavigationPort {
+        BrowserSidebarNavigationPort(pageActions: pageActions, commands: commands, showHistory: { run(showHistory) })
     }
 
     /// Opens the tab list from the address, or nil where a button on screen

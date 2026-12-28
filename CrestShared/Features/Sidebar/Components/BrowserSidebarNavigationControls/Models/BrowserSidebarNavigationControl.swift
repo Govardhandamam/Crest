@@ -9,13 +9,13 @@ struct BrowserSidebarNavigationControl: Hashable, Sendable {
     static let back = BrowserSidebarNavigationControl(
         name: "back", systemImage: "chevron.backward", accessibilityLabel: "Back",
         accessibilityIdentifier: "browser-back-control", command: .back, emptyHistoryTitle: "No Earlier Pages",
-        isAvailable: { $0.canGoBack() }, history: { $0.backHistory() }, navigate: { $0.goBack() },
+        isAvailable: { $0.canGoBack() }, history: { $0.backHistory() },
         navigateToItem: { $0.goBackToHistoryItem($1) })
     static let forward = BrowserSidebarNavigationControl(
         name: "forward", systemImage: "chevron.forward", accessibilityLabel: "Forward",
         accessibilityIdentifier: "browser-forward-control", command: .forward,
         emptyHistoryTitle: "No Later Pages",
-        isAvailable: { $0.canGoForward() }, history: { $0.forwardHistory() }, navigate: { $0.goForward() },
+        isAvailable: { $0.canGoForward() }, history: { $0.forwardHistory() },
         navigateToItem: { $0.goForwardToHistoryItem($1) })
 
     let name: String
@@ -35,10 +35,16 @@ struct BrowserSidebarNavigationControl: Hashable, Sendable {
     /// The pages in this direction, nearest first.
     let history: @MainActor @Sendable (BrowserSidebarNavigationPort) -> [BrowserNavigationHistoryItem]
 
-    let navigate: @MainActor @Sendable (BrowserSidebarNavigationPort) -> Void
-
     /// Jumps straight to one entry in this direction.
     let navigateToItem: @MainActor @Sendable (BrowserSidebarNavigationPort, BrowserNavigationHistoryItem) -> Void
+
+    // MARK: - Actions - Navigation
+
+    /// Walks one page in this direction.
+    @MainActor
+    func navigate(_ port: BrowserSidebarNavigationPort) {
+        port.perform(command)
+    }
 
     // MARK: - Actions - Identity
 

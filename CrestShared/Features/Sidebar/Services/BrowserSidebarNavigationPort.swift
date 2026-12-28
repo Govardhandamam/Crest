@@ -5,7 +5,7 @@ import Foundation
 ///
 /// The two shells reach different things — one drives a pool of windowed pages
 /// through a session, the other a single compact page through its selected-page port
-/// — but the back, forward, and reload controls only ever ask the same eleven
+/// — but the back, forward, and reload controls only ever ask the same few
 /// questions. Those live here as closures rather than behind a protocol, for the
 /// same reason `BrowserSidebarPageAccess` does: there is no third implementation
 /// to swap in, only two concrete surfaces each shell binds in its own
@@ -34,13 +34,10 @@ struct BrowserSidebarNavigationPort {
     /// The pages ahead of the current one, nearest first.
     let forwardHistory: () -> [BrowserNavigationHistoryItem]
 
-    let goBack: () -> Void
+    /// Runs a command on the page, as its keys and the menu bar do.
+    let perform: (BrowserCommand) -> Void
 
-    let goForward: () -> Void
-
-    /// Jumps straight to one entry behind the current page. Spelled apart from
-    /// `goBack` because a stored closure cannot be overloaded on its argument
-    /// the way the two methods it binds are.
+    /// Jumps straight to one entry behind the current page.
     let goBackToHistoryItem: (BrowserNavigationHistoryItem) -> Void
 
     let goForwardToHistoryItem: (BrowserNavigationHistoryItem) -> Void
@@ -59,15 +56,6 @@ struct BrowserSidebarNavigationPort {
     /// What the current page is showing, read only to decide whether the
     /// developer reload menu belongs beside the reload control.
     let activeURL: () -> URL?
-
-    /// Reloads, or stops a load already in flight.
-    let reloadOrStop: () -> Void
-
-    /// Reloads unconditionally, ignoring a load in flight.
-    let reload: () -> Void
-
-    /// Reloads ignoring every cached response.
-    let reloadFromOrigin: () -> Void
 
     /// Clears the site's cookies and storage, reloads it, and says how it went.
     let clearCookiesAndReload: () async -> Void

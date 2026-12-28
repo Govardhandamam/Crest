@@ -6,7 +6,8 @@ extension BrowserSidebarNavigationPort {
     /// page for another when it changes Space, so the page is read, never
     /// captured. Every navigation first runs `recordActivity`.
     init(
-        page: @escaping () -> BrowserPage?, recordActivity: @escaping () -> Void = {},
+        page: @escaping () -> BrowserPage?, commands: @escaping () -> BrowserCommandActions?,
+        recordActivity: @escaping () -> Void = {},
         showHistory: @escaping () -> Void
     ) {
         self.init(
@@ -14,13 +15,9 @@ extension BrowserSidebarNavigationPort {
             canGoForward: { page()?.live.canGoForward == true },
             backHistory: { page()?.backHistory ?? [] },
             forwardHistory: { page()?.forwardHistory ?? [] },
-            goBack: {
+            perform: { command in
                 recordActivity()
-                page()?.goBack()
-            },
-            goForward: {
-                recordActivity()
-                page()?.goForward()
+                commands()?.perform(command)
             },
             goBackToHistoryItem: { item in
                 recordActivity()
@@ -34,18 +31,6 @@ extension BrowserSidebarNavigationPort {
             isLoading: { page()?.live.isLoading == true },
             hasActivePage: { page() != nil },
             activeURL: { page()?.live.displayURL },
-            reloadOrStop: {
-                recordActivity()
-                page()?.performReload(.standard)
-            },
-            reload: {
-                recordActivity()
-                page()?.reload()
-            },
-            reloadFromOrigin: {
-                recordActivity()
-                page()?.performReload(.fromOrigin)
-            },
             clearCookiesAndReload: { await page()?.clearSiteData(.siteData) }
         )
     }

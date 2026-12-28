@@ -75,32 +75,12 @@ struct MobileSelectedPageActionPort {
         !browser.isPrivateBrowsing && activePage?.canAddToHomeScreen == true
     }
 
-    func goBack() {
-        activePage?.goBack()
-    }
-
-    func goForward() {
-        activePage?.goForward()
-    }
-
     func goBack(to item: BrowserNavigationHistoryItem) {
         activePage?.goToHistory(item)
     }
 
     func goForward(to item: BrowserNavigationHistoryItem) {
         activePage?.goToHistory(item)
-    }
-
-    func reloadOrStop() {
-        activePage?.reloadOrStop()
-    }
-
-    func reload() {
-        activePage?.reload()
-    }
-
-    func reloadFromOrigin() {
-        activePage?.performReload(.fromOrigin)
     }
 
     func clearSiteData(_ category: BrowsingDataCategory) async {

@@ -13,6 +13,7 @@ struct BrowserQuickWindowToolbar: View {
     let commandPaletteHandoff: BrowserCommandPaletteHandoff
     let promote: (BrowserSpaceRuntimeAssignment) -> Void
 
+    @Environment(BrowserChromeState.self) private var chrome: BrowserChromeState?
     @Environment(\.browserMacWindows) private var windows
 
     var body: some View {
@@ -48,6 +49,7 @@ struct BrowserQuickWindowToolbar: View {
     private var port: BrowserSidebarNavigationPort {
         BrowserSidebarNavigationPort(
             page: { [model] in model.page },
+            commands: { [model, chrome, windows] in model.commands(chrome: chrome, windows: windows) },
             recordActivity: { [model] in model.recordUserActivity() },
             showHistory: showHistory
         )

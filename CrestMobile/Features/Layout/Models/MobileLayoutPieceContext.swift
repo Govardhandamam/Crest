@@ -78,8 +78,10 @@ struct MobileLayoutPieceContext {
         MobileSelectedPageActionPort(browser: browser, pages: pages, spaceAccess: spaceAccess)
     }
 
-    var navigationPort: BrowserSidebarNavigationPort {
-        BrowserSidebarNavigationPort(pageActions: pageActions) { [openLibraryList] in openLibraryList(.history) }
+    func navigationPort(running commands: MobileCommandActions?) -> BrowserSidebarNavigationPort {
+        BrowserSidebarNavigationPort(pageActions: pageActions, commands: commands) { [openLibraryList] in
+            openLibraryList(.history)
+        }
     }
 
     /// The end of the window's top edge that holds its own buttons, which the
