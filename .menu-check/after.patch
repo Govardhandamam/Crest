@@ -3908,6 +3908,19 @@ index b14cd78e..cf6f8a1e 100644
  private struct BrowserSettingsOpenSpaceKey: EnvironmentKey {
      static let defaultValue: BrowserSettingsOpenSpaceAction? = nil
  }
+diff --git a/CrestMac/Features/Settings/BrowserWebKitFeatureFlagSettingsPane/BrowserWebKitFeatureFlagSettingsPane.swift b/CrestMac/Features/Settings/BrowserWebKitFeatureFlagSettingsPane/BrowserWebKitFeatureFlagSettingsPane.swift
+index 442b2d6b..e5edbb72 100644
+--- a/CrestMac/Features/Settings/BrowserWebKitFeatureFlagSettingsPane/BrowserWebKitFeatureFlagSettingsPane.swift
++++ b/CrestMac/Features/Settings/BrowserWebKitFeatureFlagSettingsPane/BrowserWebKitFeatureFlagSettingsPane.swift
+@@ -145,7 +145,7 @@ private struct BrowserWebKitPerformanceSettings: View {
+     private func control(_ row: SettingsRow) -> some View {
+         BrowserSettingsControlView(
+             row: row, presenter: presenter,
+-            surfaces: BrowserSettingsSurfaceViews(previewSpace: nil, widgetRuntime: nil),
++            surfaces: BrowserSettingsSurfaceViews(previewSpace: nil),
+             openDestination: { _ in }, openSpace: nil
+         )
+     }
 diff --git a/CrestMac/Features/Settings/Components/BrowserSettingsSpacePage.swift b/CrestMac/Features/Settings/Components/BrowserSettingsSpacePage.swift
 index dac12c50..e00bf155 100644
 --- a/CrestMac/Features/Settings/Components/BrowserSettingsSpacePage.swift
@@ -9505,6 +9518,19 @@ index 00000000..262a6572
 +            })
 +    }
 +}
+diff --git a/CrestShared/Features/Settings/BrowserSpaceSettingsSections/BrowserSpaceSettingsSections.swift b/CrestShared/Features/Settings/BrowserSpaceSettingsSections/BrowserSpaceSettingsSections.swift
+index 9d17966c..e1a675ca 100644
+--- a/CrestShared/Features/Settings/BrowserSpaceSettingsSections/BrowserSpaceSettingsSections.swift
++++ b/CrestShared/Features/Settings/BrowserSpaceSettingsSections/BrowserSpaceSettingsSections.swift
+@@ -22,7 +22,7 @@ struct BrowserSpaceSettingsSections: View {
+                 spaceID: space.id, systemFeatures: []
+             ),
+             surfaces: BrowserSettingsSurfaceViews(
+-                previewSpace: nil, widgetRuntime: nil,
++                previewSpace: nil,
+                 browser: browser, space: space, dismissKeyboard: dismissKeyboard
+             ),
+             wrapsForm: false
 diff --git a/CrestShared/Features/Settings/CorePage/BrowserSettingsCoreDestination.swift b/CrestShared/Features/Settings/CorePage/BrowserSettingsCoreDestination.swift
 index 4251b228..fb69dc0e 100644
 --- a/CrestShared/Features/Settings/CorePage/BrowserSettingsCoreDestination.swift
