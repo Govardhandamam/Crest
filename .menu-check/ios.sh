@@ -5,10 +5,12 @@ run=$(find products -name "*.xctestrun" | head -1); app=$(find products -name Cr
 mkdir -p /tmp/menu out; : > /tmp/menu/web.log; python3 "$here/server.py" /tmp/menu/web.log & sleep 1
 {
 dev=$(xcrun simctl create "$DEVICE" "$MODEL" "$runtime"); xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null
-answers() { while :; do [ -f /tmp/menu/ask ] && { rm /tmp/menu/ask; sleep 2; data=$(xcrun simctl get_app_container "$dev" "$bundle" data)
+answers() { while :; do [ -f /tmp/menu/ask ] && { what=$(cat /tmp/menu/ask); rm /tmp/menu/ask; sleep 2;
+  [ "$what" = launch ] && { xcrun simctl install "$dev" "$app"; xcrun simctl terminate "$dev" "$bundle"; xcrun simctl launch "$dev" "$bundle" -crest.onboarding.completed YES; sleep 10; }
+  data=$(xcrun simctl get_app_container "$dev" "$bundle" data)
   { echo "stores:"; find "$data" -type d -path "*WebsiteDataStore/*" -maxdepth 8 | grep -oE "WebsiteDataStore/[0-9A-Fa-f-]{36}$" | sort -u
     echo "library spaces: $(f=$(find "$data" -name spaces.sqlite | grep -v recovery | head -1); sqlite3 "$f" "select kind, count(*) from library_entry group by kind" | tr '\n' ' ')"
-    for w in keep/a keep/b keep/c keep/d keep/e keep/f; do echo "$w in files: $(grep -rlaF "$w" "$data" 2>/dev/null | sed "s|$data||" | tr '\n' ' ')"; done; } > /tmp/menu/part; mv /tmp/menu/part /tmp/menu/answer; }; sleep 1; done; }
+    for w in keep/a keep/b keep/c keep/d keep/e keep/f keep/g; do echo "$w in files: $(grep -rlaF "$w" "$data" 2>/dev/null | sed "s|$data||" | tr '\n' ' ')"; done; } > /tmp/menu/part; mv /tmp/menu/part /tmp/menu/answer; }; sleep 1; done; }
 answers & watcher=$!
 while read -r name steps; do [ -z "$name" ] && continue
   nl=$'\n'; steps="${steps//@@/$nl}"; o="$PWD/out/$name"; mkdir -p "$o"

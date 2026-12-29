@@ -44,13 +44,15 @@ final class MenuCheck: XCTestCase {
                 let c = arg.split(separator: ",").map { Double($0)! }
                 app.coordinate(withNormalizedOffset: .init(dx: c[0], dy: c[1])).tap(); sleep(2)
             case "key": app.typeKey(String(arg.last!), modifierFlags: arg.hasPrefix("shift-") ? [.command, .shift] : .command); sleep(3)
-            case "disk":
+            case "disk", "outside":
                 // The machine beside the simulator looks at the app's files, then answers.
                 let ask = URL(fileURLWithPath: "/tmp/menu/ask"), answer = URL(fileURLWithPath: "/tmp/menu/answer")
                 try? FileManager.default.removeItem(at: answer)
                 try? arg.write(to: ask, atomically: true, encoding: .utf8)
                 for _ in 0..<40 where !FileManager.default.fileExists(atPath: answer.path) { sleep(1) }
+                if parts[0] == "outside" { app.activate(); sleep(3) }
                 say("DISK \(arg)\n\((try? String(contentsOf: answer, encoding: .utf8)) ?? "no answer")")
+            case "up": app.swipeUp(); sleep(1)
             case "home": XCUIDevice.shared.press(.home); sleep(4)
             case "end": app.terminate(); sleep(1)
             case "relaunch": app.launch(); sleep(8)
@@ -60,7 +62,10 @@ final class MenuCheck: XCTestCase {
                 let texts = app.webViews.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label).filter { $0.hasPrefix("Page") || $0.hasPrefix("Entries") || $0.hasPrefix("Kept") }
                 say("SHOWS \(arg): \(texts) asked \(((try? String(contentsOf: file, encoding: .utf8)) ?? "?").split(separator: "\n").map { $0.dropFirst(6) })")
                 try? Data().write(to: file)
-            case "type": app.typeText(arg); sleep(1)
+            case "type":
+                for _ in 0..<10 where app.keyboards.count == 0 { sleep(1) }
+                if app.keyboards.count == 0 { say("NO KEYBOARD, tapping the field"); find("Command Palette").tap(); sleep(2) }
+                app.typeText(arg); sleep(1)
             case "wait": sleep(UInt32(arg)!)
             case "shot": try? XCUIScreen.main.screenshot().pngRepresentation.write(to: out.appendingPathComponent(arg + ".png"))
             case "menu":

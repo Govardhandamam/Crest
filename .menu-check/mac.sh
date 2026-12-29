@@ -2,7 +2,7 @@ set -uo pipefail
 here="$PWD/.menu-check"; cd "$RUNNER_TEMP"; sw_vers -productVersion
 if [ "$VERSION" = release ]; then
   curl -fsSL -o c.dmg "https://github.com/crest-browser/Crest/releases/download/$TAG/$DMG" && hdiutil attach -nobrowse -quiet c.dmg -mountpoint "$PWD/vol" && ditto "$PWD/vol/Crest.app" "$PWD/smoke/Crest.app"
-  app="$PWD/smoke/Crest.app"; bin=Crest
+  app="$PWD/smoke/Crest.app"; bin=Chromium
 else ditto -x -k CrestSmoke.zip smoke; app="$PWD/smoke/CrestNativeCore.app"; bin=CrestNativeCore; fi
 xattr -cr "$app"; ls "$app/Contents/MacOS"
 swiftc -o ax "$here/ax.swift"; swiftc -o pointer "$here/pointer.swift"
@@ -20,7 +20,7 @@ stir() { key 'keystroke "=" using command down'; key 'keystroke "s" using comman
 close_key() { key 'keystroke "w" using {command down, shift down}'; }
 close_menu() { pick File "Close Window"; }
 check() { if kill -0 "$pid" 2>/dev/null; then echo "ALIVE after $1, windows $(windows), pages asked $(grep -c busy web.log)"; else echo "GONE after $1"; fi; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i crest; }
-objects() { echo "OBJECTS $1"; sudo heap "$pid" 2>/dev/null | grep -E "BrowserMacWindows|ShellHost|RuntimeShell|BrowserMacShell|CommandReadingsModel |CommandReadingsCache|BrowserRootModel |BrowserMacWindowModel |BrowserQuickWindowModel |BrowserStore |BrowserMacWindow |BrowserPagePool " | awk '{print "  ",$1,$4,$5}'; }
+objects() { echo "OBJECTS $1"; sudo heap "$pid" 2>/dev/null | grep -vE "SwiftUI|KeyPath" | grep -E "BrowserMacWindows|ShellHost|RuntimeShell|BrowserMacShell|CommandReadingsModel |CommandReadingsCache|BrowserRootModel |BrowserMacWindowModel |BrowserQuickWindowModel |BrowserStore |BrowserMacWindow |BrowserPagePool " | awk '{print "  ",$1,$4,$5}'; }
 launch a; visit first; shot start; check start; objects start
 for n in 1 2 3 4 5 6 7 8 9 10; do key 'keystroke "n" using command down'; sleep 1.5; key 'keystroke "t" using command down'; sleep 0.7; visit "w$n"; [ $n = 1 ] && shot window; stir; [ $((n % 2)) = 0 ] && close_key || close_menu; sleep 1; done; check windows; sleep 8; objects windows
 for n in 1 2 3 4 5 6; do key 'keystroke "n" using {command down, shift down}'; sleep 1.5; key 'keystroke "t" using command down'; sleep 0.7; visit "p$n"; [ $n = 1 ] && shot private; stir; [ $((n % 2)) = 0 ] && close_key || close_menu; sleep 1; done; check private; sleep 8; objects private
