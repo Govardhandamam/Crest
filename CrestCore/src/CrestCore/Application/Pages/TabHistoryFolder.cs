@@ -39,7 +39,8 @@ internal sealed class TabHistoryFolder : IDisposable {
     /// What each file is to hold, by path, until the worker has written it:
     /// null for a file to remove.
     private readonly Dictionary<string, byte[]?> unwritten = [];
-    private Task worker = Task.CompletedTask;
+    private Thread? worker;
+    private Task shared = Task.CompletedTask;
     private bool isWorking;
     private bool isClosed;
     private static readonly Lock probing = new();
@@ -120,12 +121,18 @@ internal sealed class TabHistoryFolder : IDisposable {
             if (isWorking) return;
             isWorking = true;
             long asked = System.Diagnostics.Stopwatch.GetTimestamp();
-            worker = Task.Run(() => {
+            void Work() {
                 Probe($"{root}|start|{System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds:F0}|{Path.GetFileName(path)}");
                 long begun = System.Diagnostics.Stopwatch.GetTimestamp();
                 WriteAll();
                 Probe($"{root}|done|{System.Diagnostics.Stopwatch.GetElapsedTime(begun).TotalMilliseconds:F0}|{Path.GetFileName(path)}");
-            });
+            }
+            if (Environment.GetEnvironmentVariable("CREST_OLD_WRITER") == "1") {
+                shared = Task.Run(Work);
+                return;
+            }
+            worker = new Thread(Work) { IsBackground = true, Name = "Crest tab histories" };
+            worker.Start();
         }
     }
 
@@ -174,12 +181,13 @@ internal sealed class TabHistoryFolder : IDisposable {
 
     /// Finishes every write asked for so far. The folder takes none afterwards.
     public void Dispose() {
-        Task last;
+        Thread? last;
         lock (gate) {
             isClosed = true;
             last = worker;
         }
-        last.Wait();
+        last?.Join();
+        shared.Wait();
     }
 
     #endregion
