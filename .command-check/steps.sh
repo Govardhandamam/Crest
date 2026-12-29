@@ -13,7 +13,7 @@ appmenu "Settings…"; shot settings
 click "agents pane" settings-agents; shot agents
 press "agents on" agents-enabled
 grep -E "AXCheckBox|AXSwitch" now | sed 's/^/SWITCH /'
-for space in $(grep -E "AXCheckBox|AXSwitch" now | grep -v agents-enabled | sed -E 's/^[A-Za-z]+ //' | tr ' ' '~' | sort -u | head -8); do name=$(echo "$space" | tr '~' ' '); press "switch $name" "${name##*|}" 1; done
+for box in 1 2 3; do echo "   $(./ax "$pid" check $box)"; sleep 1; done; seen "allow spaces"
 shot agents-on
 key "close settings" 'keystroke "w" using command down'
 if [ "$VERSION" = after ]; then python3 "$here/agent.py" "$app/Contents/Helpers/crest-browser" "$pid" 2>&1 | cut -c1-3500; seen "after agent"; shot after-agent; fi

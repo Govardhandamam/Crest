@@ -42,8 +42,18 @@ case "press":
         for t in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: c, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(80000) }
         print("clicked", a[3], c, r.rawValue)
     } else { print("pressed", a[3], str(hit, "AXRole"), get(hit, "AXEnabled") as? Bool ?? false, str(hit, "AXValue"), get(hit, "AXValue") as? Int ?? -1) }
+case "check":
+    var boxes: [AXUIElement] = []
+    func gather(_ e: AXUIElement, _ d: Int) { if str(e, "AXRole") == "AXMenuBar" { return }; if str(e, "AXRole") == "AXCheckBox" { boxes.append(e) }; if d < 60 { for k in kids(e) { gather(k, d + 1) } } }
+    gather(app, 0)
+    let at = Int(a[3])!
+    guard boxes.indices.contains(at) else { print("only", boxes.count, "boxes"); exit(0) }
+    print("box", at, "of", boxes.count, str(boxes[at], "AXIdentifier"), "was", get(boxes[at], "AXValue") as? Int ?? -1, AXUIElementPerformAction(boxes[at], "AXPress" as CFString).rawValue)
 case "alert":
-    for w in get(app, "AXWindows") as? [AXUIElement] ?? [] where str(w, "AXSubrole") == "AXDialog" || !kids(w).filter({ str($0, "AXRole") == "AXSheet" }).isEmpty { state(w, 0) }
+    for w in get(app, "AXWindows") as? [AXUIElement] ?? [] {
+        if str(w, "AXSubrole") == "AXDialog" { state(w, 0) }
+        for sheet in kids(w) where str(sheet, "AXRole") == "AXSheet" { state(sheet, 0) }
+    }
 case "trusted": print(AXIsProcessTrusted())
 case "state": state(app, 0)
 case "menubar": if let bar = get(app, "AXMenuBar") { menu(bar as! AXUIElement, "") }

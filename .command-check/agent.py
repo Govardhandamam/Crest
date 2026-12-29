@@ -24,11 +24,11 @@ def tool(name, press=None, **args):
 print(json.dumps(ask("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "crest-check", "version": "1"}}))[:200])
 send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 print("TOOLS", [t["name"] for t in ask("tools/list", {})["result"]["tools"]])
-tool("list_spaces", press="Allow")
+spaces = tool("list_spaces", press="Allow")
 def tabs():
     t = tool("list_tabs"); return t
 def ids(x): return re.findall(r"[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}", x if isinstance(x, str) else json.dumps(x))
-o = tool("open_tab", url="https://example.com/"); tab = ids(o)[0]; time.sleep(3)
+space = ids(spaces)[0]; o = tool("open_tab", space=space, url="https://example.com/"); tab = ids(o)[0]; time.sleep(3)
 offered = tool("list_commands", tab=tab); print("OFFERED", json.dumps(offered)[:3400])
 names = [c["name"] for c in offered["commands"]] if isinstance(offered, dict) else re.findall(r'"name"\s*:\s*"(\w+)"', str(offered))
 print("NAMES", names)
