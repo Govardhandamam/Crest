@@ -4,8 +4,10 @@ go t "example.com/?tab=one" "tab, first page"
 go l "example.com/?tab=two" "tab, second page"
 go l "example.com/?tab=three" "tab, third page"
 hold back-escape browser-back-control
-hold back-click browser-back-control 0 click
-hold forward-click browser-forward-control 0 click
-hold back-drag browser-back-control 0
-hold forward-drag browser-forward-control 0
-hold back-drag-last browser-back-control 1
+hold back-slow browser-back-control 0
+hold forward-slow browser-forward-control 0
+hold back-last-slow browser-back-control 1
+hold forward-last-slow browser-forward-control 1
+hold back-jump browser-back-control 0 jump
+hold forward-jump browser-forward-control 0 jump
+hold back-last-jump browser-back-control 1 jump
