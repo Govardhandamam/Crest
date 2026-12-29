@@ -20,6 +20,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - version: before
+            ref: 363df7257a74c5fa5b806364d4b675c0eb52e17c
           - version: after
             ref: 2427c4fa8729620eb681ca5155d3d726e724f6ab
     steps:
@@ -51,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [after]
+        version: [before, after]
     env:
       VERSION: ${{ matrix.version }}
     steps:

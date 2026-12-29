@@ -68,7 +68,12 @@ case "hold":
         if let v = get(rows[at], "AXPosition") { AXValueGetValue(v as! AXValue, .cgPoint, &q) }
         if let v = get(rows[at], "AXSize") { AXValueGetValue(v as! AXValue, .cgSize, &w) }
         let t = CGPoint(x: q.x + 40, y: q.y + w.height / 2)
-        post(.leftMouseDragged, CGPoint(x: t.x, y: t.y - 4)); post(.leftMouseDragged, t); usleep(300000); post(.leftMouseUp, t)
+        if a.count > 6, a[6] == "click" {
+            post(.leftMouseUp, c); usleep(500000); post(.mouseMoved, t); usleep(300000); post(.leftMouseDown, t); post(.leftMouseUp, t)
+        } else {
+            for i in 1...20 { let f = Double(i) / 20; CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: CGPoint(x: c.x + (t.x - c.x) * f, y: c.y + (t.y - c.y) * f), mouseButton: .left)?.post(tap: .cghidEventTap); usleep(25000) }
+            usleep(300000); post(.leftMouseUp, t)
+        }
     } else {
         post(.leftMouseUp, c); usleep(300000)
         if !rows.isEmpty { for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap) } }
@@ -84,6 +89,13 @@ case "alert":
     for w in get(app, "AXWindows") as? [AXUIElement] ?? [] {
         if str(w, "AXSubrole") == "AXDialog" { state(w, 0) }
         for sheet in kids(w) where str(sheet, "AXRole") == "AXSheet" { state(sheet, 0) }
+    }
+case "frame":
+    for w in get(app, "AXWindows") as? [AXUIElement] ?? [] {
+        var p = CGPoint.zero, z = CGSize.zero
+        if let v = get(w, "AXPosition") { AXValueGetValue(v as! AXValue, .cgPoint, &p) }
+        if let v = get(w, "AXSize") { AXValueGetValue(v as! AXValue, .cgSize, &z) }
+        print("FRAME", p.x, p.y, z.width, z.height)
     }
 case "trusted": print(AXIsProcessTrusted())
 case "state": state(app, 0)
