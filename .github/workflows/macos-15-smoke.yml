@@ -33,7 +33,7 @@ jobs:
           set -eo pipefail
           git fetch -q --unshallow --filter=blob:none origin "$COMMIT"; git fetch -q --filter=blob:none origin "$JOIN"
           git merge --no-commit --no-ff "$JOIN" || true
-          git rm -rq --cached --ignore-unmatch Crest.xcodeproj; rm -rf Crest.xcodeproj
+          git rm -rq --cached --ignore-unmatch Crest.xcodeproj/project.pbxproj; rm -f Crest.xcodeproj/project.pbxproj
           git diff --name-only --diff-filter=U | tee unmerged; [ ! -s unmerged ]; rm unmerged; git diff --cached --stat
         env: { COMMIT: "${{ inputs.commit }}", JOIN: "${{ inputs.join }}" }
       - run: printf 'MISE_TRUSTED_CONFIG_PATHS=%s\nMISE_LOCKED=1\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
@@ -108,7 +108,7 @@ jobs:
           set -eo pipefail
           git fetch -q --unshallow --filter=blob:none origin "$COMMIT"; git fetch -q --filter=blob:none origin "$JOIN"
           git merge --no-commit --no-ff "$JOIN" || true
-          git rm -rq --cached --ignore-unmatch Crest.xcodeproj; rm -rf Crest.xcodeproj
+          git rm -rq --cached --ignore-unmatch Crest.xcodeproj/project.pbxproj; rm -f Crest.xcodeproj/project.pbxproj
           git diff --name-only --diff-filter=U | tee unmerged; [ ! -s unmerged ]; rm unmerged; git diff --cached --stat
         env: { COMMIT: "${{ inputs.commit }}", JOIN: "${{ inputs.join }}" }
       - run: printf 'MISE_TRUSTED_CONFIG_PATHS=%s\nMISE_LOCKED=1\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
