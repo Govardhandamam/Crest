@@ -24,7 +24,8 @@ public sealed record SelectionBarAnswer(MenuTitle Title, int Count, IReadOnlyLis
 [ContractUnion(HasVisitor = true)]
 public abstract record MenuRow;
 
-/// An actionable menu row that performs `Choice` when selected.
+/// An actionable menu row that performs `Choice` when selected. `Hint` says
+/// more where the pointer rests on the row, such as a page's whole address.
 public sealed record MenuActionRow(
     MenuTitle Title,
     MenuIcon Icon,
@@ -32,7 +33,8 @@ public sealed record MenuActionRow(
     bool IsEnabled = true,
     bool IsDestructive = false,
     KeyCombination? Keys = null,
-    bool IsOptionAlternate = false) : MenuRow;
+    bool IsOptionAlternate = false,
+    string? Hint = null) : MenuRow;
 
 /// A checkable menu row whose state is `IsChecked` and that performs `Choice`
 /// when toggled.
@@ -152,6 +154,10 @@ public sealed record MenuDownloadDestinationTitle(DownloadDestination Destinatio
 /// A title naming a utility list, `UtilitySurface.Title`.
 [LocalizedSource(nameof(UtilitySurface.Title))]
 public sealed record MenuUtilitySurfaceTitle(UtilitySurface Surface) : MenuTitle;
+
+/// A title naming a view of the Library, `UtilitySurface.LibraryViewTitle`.
+[LocalizedSource(nameof(UtilitySurface.LibraryViewTitle))]
+public sealed record MenuLibraryViewTitle(UtilitySurface Surface) : MenuTitle;
 
 #endregion
 

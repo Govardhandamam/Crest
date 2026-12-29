@@ -41,7 +41,7 @@ struct MobileBarPieceView: View {
     let place: MobileBarPlace
 
     @Environment(\.customizeLayout) private var customizeLayout
-    @Environment(\.mobileBrowserCommandContext) private var commands
+    @Environment(\.mobileCommands) private var commands
     /// Where the button sits in the window, which the share sheet points at.
     @State private var frame: CGRect?
 
@@ -80,13 +80,8 @@ struct MobileBarPieceView: View {
                 Button(piece.title, systemImage: piece.symbol) { direction.navigate(port) }
                     .disabled(!direction.isAvailable(port) && !isArranging)
                     .contextMenu {
-                        BrowserNavigationHistoryMenu(
-                            items: direction.history(port),
-                            emptyTitle: direction.emptyHistoryTitle,
-                            action: { direction.navigateToItem(port, $0) },
-                            showFullHistory: port.showHistory
-                        )
-                        .tint(.primary)
+                        BrowserNavigationHistoryMenu(direction: direction, port: port)
+                            .tint(.primary)
                     }
                     .accessibilityIdentifier(direction.accessibilityIdentifier)
             }
@@ -140,11 +135,11 @@ struct MobileBarPieceView: View {
 
     private var share: some View {
         MobileBarButton(customize: customize) {
-            context.run { pageActions?.sharePage(from: place.isToolbar ? nil : frame) }
+            context.run { commands?.perform(.sharePage, from: place.isToolbar ? nil : frame) }
         } label: {
             Label(BrowserCommand.sharePage.title, systemImage: piece.symbol)
         }
-        .disabled(pageActions?.activeURL == nil && !isArranging)
+        .disabled(commands?.canPerform(.sharePage) != true && !isArranging)
         .onGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: .global)
         } action: {
@@ -155,17 +150,18 @@ struct MobileBarPieceView: View {
     /// A button that only runs its command, as the palette would.
     @ViewBuilder private var command: some View {
         if let command = piece.command {
+            let reading = commands?.reading(of: command)
             MobileBarButton(customize: customize) {
                 context.run { commands?.perform(command) }
             } label: {
                 Label {
-                    Text(MobileBrowserCommand.of(command)?.menuTitle(commands) ?? command.title)
+                    Text(verbatim: reading?.title ?? String(localized: command.title))
                 } icon: {
                     Image(systemName: piece.symbol)
                         .overlay(alignment: .topTrailing) { downloadsBadge }
                 }
             }
-            .disabled(commands?.canPerform(command) != true && !isArranging)
+            .disabled(reading?.canPerform != true && !isArranging)
             .badge(place.isToolbar ? newDownloads?.newItemCount ?? 0 : 0)
         }
     }
