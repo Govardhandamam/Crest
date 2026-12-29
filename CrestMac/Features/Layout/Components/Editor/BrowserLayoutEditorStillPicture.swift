@@ -50,8 +50,9 @@ final class BrowserLayoutEditorStillPictureView: NSView {
     private let backstage = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
     /// Whether the image is due to be drawn again.
     private var isStale = false
-    /// Whether it is being drawn, which lays the content out itself.
-    private var isDrawing = false
+    /// Whether the content is being laid out for the image, which it says it
+    /// needs as it is.
+    private var isLayingOut = false
 
     // MARK: - Initializers
 
@@ -62,7 +63,10 @@ final class BrowserLayoutEditorStillPictureView: NSView {
         setAccessibilityElement(false)
         stage.safeAreaRegions = []
         stage.sizingOptions = []
-        stage.changed = { [weak self] in self?.redraw() }
+        stage.changed = { [weak self] in
+            guard let self, !isLayingOut else { return }
+            redraw()
+        }
         backstage.isReleasedWhenClosed = false
         backstage.isExcludedFromWindowsMenu = true
         backstage.backgroundColor = .clear
@@ -107,7 +111,7 @@ final class BrowserLayoutEditorStillPictureView: NSView {
     /// Draws the image once, however many changes come together, and outside
     /// Core Animation's own pass, which the camera can't draw in.
     private func redraw() {
-        guard !isStale, !isDrawing else { return }
+        guard !isStale else { return }
         isStale = true
         RunLoop.main.perform(inModes: [.common]) { [weak self] in
             MainActor.assumeIsolated { self?.draw() }
@@ -117,14 +121,16 @@ final class BrowserLayoutEditorStillPictureView: NSView {
     private func draw() {
         isStale = false
         guard let window, !bounds.isEmpty else { return }
-        isDrawing = true
-        defer { isDrawing = false }
         // On the screen the image shows on, so it is drawn at that screen's
         // scale and in its colours.
         backstage.setFrame(CGRect(origin: window.frame.origin, size: bounds.size), display: false)
+        isLayingOut = true
         stage.frame = wings.bounds
         wings.layoutSubtreeIfNeeded()
         wings.displayIfNeeded()
+        isLayingOut = false
+        // What laying it out changed shows in the next image.
+        if stage.needsLayout { redraw() }
         guard let live = stage.layer else { return }
         let subject = subject
         BrowserLayoutEditorStillCamera.shared?.draw(
