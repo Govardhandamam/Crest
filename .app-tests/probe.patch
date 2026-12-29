@@ -1,0 +1,254 @@
+diff --git a/CrestMobileTests/MobileBrowserInteropTests.swift b/CrestMobileTests/MobileBrowserInteropTests.swift
+index 42085c8..ff70fb1 100644
+--- a/CrestMobileTests/MobileBrowserInteropTests.swift
++++ b/CrestMobileTests/MobileBrowserInteropTests.swift
+@@ -36,6 +36,7 @@ final class MobileBrowserInteropTests: XCTestCase {
+             origin: sourceOrigin,
+             in: privateSpace.id
+         )
++        try browser.showFirstTab()
+         pages.select()
+         let page = try XCTUnwrap(pages.activePage)
+         defer {
+@@ -82,13 +83,18 @@ final class MobileBrowserInteropTests: XCTestCase {
+         XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+     }
+ 
+-    func testADownloadFromAnotherSiteFollowsThePagesAutomaticDownloadChoice() async throws {
++    func testProbeAsItIs() async throws { try await probe(rejectsTLS: false) }
++    func testProbeRejectingTLS() async throws { try await probe(rejectsTLS: true) }
++
++    private func probe(rejectsTLS: Bool) async throws {
++        print("PROBE begin tls=\(rejectsTLS)")
+         let filename = "crest-cdn-\(UUID().uuidString).payload"
+         let server = try MobileDownloadHTTPServer(
+             payload: Data("download served by another site".utf8),
+             filename: filename,
+             pageHTML: "<!doctype html><title>Release</title>"
+         )
++        server.rejectsTLS = rejectsTLS
+         let port = try await server.start()
+         let pageURL = try XCTUnwrap(URL(string: "http://localhost:\(port)/page"))
+         // The file comes from another site, as a release page's files come
+@@ -133,12 +139,23 @@ final class MobileBrowserInteropTests: XCTestCase {
+         }
+         // While this navigation becomes a download, the web view's URL is
+         // already the file's; the page's site still owns the choice.
++        let begun = Date()
++        server.begun = begun
+         page.webView.load(URLRequest(url: fileURL))
++        let watch = Task { @MainActor in
++            var last = ""
++            while !Task.isCancelled {
++                let now = "url \(page.webView.url?.absoluteString.prefix(24) ?? "nil") loading \(page.webView.isLoading) progress \(page.webView.estimatedProgress) items \(downloads.center.items.count)"
++                if now != last { print("PROBE \(String(format: "%.2f", Date().timeIntervalSince(begun))) \(now)"); last = now }
++                try? await Task.sleep(for: .milliseconds(50))
++            }
++        }
++        defer { watch.cancel(); print("PROBE end \(String(format: "%.2f", Date().timeIntervalSince(begun)))") }
+ 
+-        // In the Simulator WebKit takes four to five seconds to hand a
+-        // navigation to another site over as a download.
++        // In the Simulator WebKit mostly takes four to five seconds to hand a
++        // navigation to another site over as a download, and at times far longer.
+         let center = downloads.center
+-        try await waitUntil(timeout: .seconds(15)) {
++        try await waitUntil(timeout: .seconds(45)) {
+             center.items.contains { $0.phase != .preparing }
+         }
+         XCTAssertEqual(center.items.first?.phase, .blockedAutomaticDownload)
+@@ -157,6 +174,8 @@ private enum MobileBrowserInteropTestError: Error {
+ }
+ 
+ private final class MobileDownloadHTTPServer: @unchecked Sendable {
++    var rejectsTLS = false
++    var begun = Date()
+     private let listener: NWListener
+     private let queue = DispatchQueue(label: "com.pauldavis.crest.tests.mobile-download")
+     private let responseData: Data
+@@ -251,6 +270,11 @@ private final class MobileDownloadHTTPServer: @unchecked Sendable {
+                     connection?.cancel()
+                     return
+                 }
++                print("PROBE server \(String(format: "%.2f", Date().timeIntervalSince(self.begun))) first \(data?.first ?? 0) bytes \(data?.count ?? 0) \(data.flatMap { String(data: $0.prefix(20), encoding: .utf8) }?.split(separator: "\r").first ?? "binary")")
++                if self.rejectsTLS, data?.first == 0x16 {
++                    connection.cancel()
++                    return
++                }
+                 let request = data.flatMap { String(data: $0, encoding: .utf8) }?.lowercased()
+                 let response =
+                     if let pageResponseData, request?.hasPrefix("get /page ") == true {
+diff --git a/CrestMobileTests/MobileBrowserNavigationTests.swift b/CrestMobileTests/MobileBrowserNavigationTests.swift
+index dc7a009..45eff05 100644
+--- a/CrestMobileTests/MobileBrowserNavigationTests.swift
++++ b/CrestMobileTests/MobileBrowserNavigationTests.swift
+@@ -8,7 +8,7 @@ import XCTest
+ @MainActor
+ final class MobileBrowserNavigationTests: XCTestCase {
+ 
+-    func testLockedCompactDetailNeverAutomaticallyRestoresItsPage() throws {
++    func testLockedCompactDetailNeverAutomaticallyRestoresItsPage() async throws {
+         var locked = makeSpace(index: 195)
+         let tab = TabState.Seed(title: "Protected", url: URL(string: "about:blank"), placement: .current)
+         locked.tabs = [tab]
+@@ -19,6 +19,8 @@ final class MobileBrowserNavigationTests: XCTestCase {
+             tabs: shownTabs(in: [locked])
+         )
+         let pages = MobileBrowserPageStore(browser: browser, usesEphemeralWebsiteDataStores: true)
++        // The window shows a web page once the content rules are ready.
++        await pages.prepareContentBlocking()
+         let access = BrowserSpaceAccessController()
+         let detail = MobileBrowserDetailView(
+             browser: browser, pages: pages, spaceAccess: access,
+@@ -45,13 +47,12 @@ final class MobileBrowserNavigationTests: XCTestCase {
+         browser.unlockForTesting(locked)
+         browser.updateSpaceAccessPolicy(.open, in: locked.id)
+         window.layoutIfNeeded()
+-        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+-        XCTAssertEqual(pages.activePage?.tabID, tab.id)
++        try await waitUntil { pages.activePage?.tabID == tab.id }
+ 
+         browser.updateSpaceAccessPolicy(.deviceOwnerAuthentication, in: locked.id)
+         pages.relockProtectedSpace(try XCTUnwrap(browser.shownSpace))
+         window.layoutIfNeeded()
+-        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
++        try await Task.sleep(for: .milliseconds(100))
+         XCTAssertNil(pages.activePage)
+         XCTAssertTrue(pages.containsResidentPage(for: tab.id))
+         XCTAssertNil(firstWebHostView(in: window))
+@@ -67,6 +68,7 @@ final class MobileBrowserNavigationTests: XCTestCase {
+             workspaceKind: .private,
+             usesEphemeralWebsiteDataStores: true
+         )
++        try browser.showFirstTab()
+         pages.select()
+         let privateStore = try XCTUnwrap(pages.activePage).webView.configuration.websiteDataStore
+ 
+@@ -169,12 +171,15 @@ final class MobileBrowserNavigationTests: XCTestCase {
+             usesEphemeralWebsiteDataStores: false
+         )
+         // Another window of the same workspace, which keeps pages of its own.
++        let secondaryBrowser = primaryBrowser.makeWindowStore()
+         let secondaryPages = MobileBrowserPageStore(
+-            browser: primaryBrowser.makeWindowStore(),
++            browser: secondaryBrowser,
+             usesEphemeralWebsiteDataStores: true
+         )
+         let registry = MobileBrowserPageStoreRegistry(primary: primaryPages)
+         registry.register(secondaryPages)
++        try primaryBrowser.showFirstTab()
++        try secondaryBrowser.showFirstTab()
+         primaryPages.present(space: space.id)
+         secondaryPages.present(space: space.id)
+         XCTAssertFalse(
+diff --git a/CrestMobileTests/Support/BrowserStore+ShowingFirstTab.swift b/CrestMobileTests/Support/BrowserStore+ShowingFirstTab.swift
+new file mode 100644
+index 0000000..8beb10f
+--- /dev/null
++++ b/CrestMobileTests/Support/BrowserStore+ShowingFirstTab.swift
+@@ -0,0 +1,11 @@
++import XCTest
++
++@testable import CrestMobile
++
++extension BrowserStore {
++    /// Shows the first tab of the shown Space, as a person who picks it does.
++    /// A new window on an iPhone or iPad opens on the Start Page.
++    func showFirstTab() throws {
++        selectTab(try XCTUnwrap(shownSpace?.tabs.models.first?.id))
++    }
++}
+diff --git a/CrestTests/BrowserDurableTabCloseTests.swift b/CrestTests/BrowserDurableTabCloseTests.swift
+index 13df18a..1adaa2a 100644
+--- a/CrestTests/BrowserDurableTabCloseTests.swift
++++ b/CrestTests/BrowserDurableTabCloseTests.swift
+@@ -32,8 +32,9 @@ final class BrowserDurableTabCloseTests: XCTestCase {
+         XCTAssertTrue(closed.archive.contains(tabID: shown.id))
+     }
+ 
+-    /// Clear Other Tabs keeps the shown tab open and Clear All Tabs takes it too.
+-    func testOnlyClearAllTabsTakesTheShownTab() throws {
++    /// Clear Other Tabs keeps the shown tab open and Clear All Tabs takes it too,
++    /// once its page agreed to close.
++    func testOnlyClearAllTabsTakesTheShownTab() async throws {
+         let context = try makeContext(placement: .current)
+         let browser = context.browser
+         let (actions, performer) = commands(in: browser, chrome: BrowserChromeState())
+@@ -47,7 +48,7 @@ final class BrowserDurableTabCloseTests: XCTestCase {
+ 
+         actions.perform(.clearAllTabs)
+ 
+-        XCTAssertTrue(try XCTUnwrap(browser.shownSpace).archive.contains(tabID: context.tab.id))
++        try await waitUntil { browser.shownSpace?.archive.contains(tabID: context.tab.id) == true }
+     }
+ 
+     /// The window's commands, and what does what the core asks for them.
+diff --git a/CrestTests/BrowserQuickWindowModelTests.swift b/CrestTests/BrowserQuickWindowModelTests.swift
+index bcbb2bd..2d0bc74 100644
+--- a/CrestTests/BrowserQuickWindowModelTests.swift
++++ b/CrestTests/BrowserQuickWindowModelTests.swift
+@@ -68,8 +68,7 @@ final class BrowserQuickWindowModelTests: XCTestCase {
+ 
+     func testPromotionKeepsTheTabInTheWindowAlreadyShowingItsSpace() async throws {
+         let application = try BrowserMacApplication(opened: BrowserMacApplication.library().open())
+-        let host = WebKitShellHost()
+-        let windows = BrowserMacWindows(application: application, engineHost: host)
++        let windows = BrowserMacWindows(application: application, engineHost: WebKitShellHost.forTests)
+         let sourceRequest = BrowserMacWindowRequest.normal(sourceWindowID: nil)
+         let targetRequest = BrowserMacWindowRequest.normal(sourceWindowID: sourceRequest.id)
+         defer {
+diff --git a/CrestTests/Support/BrowserAgentFixture.swift b/CrestTests/Support/BrowserAgentFixture.swift
+index 5f6bd1d..12d7132 100644
+--- a/CrestTests/Support/BrowserAgentFixture.swift
++++ b/CrestTests/Support/BrowserAgentFixture.swift
+@@ -52,7 +52,6 @@ final class BrowserAgentFixture {
+ 
+     // MARK: - Variables
+ 
+-    let host = WebKitShellHost()
+     let answers = Answers()
+     let application: BrowserMacApplication
+     let windows: BrowserMacWindows
+@@ -66,7 +65,7 @@ final class BrowserAgentFixture {
+ 
+     init() throws {
+         application = try BrowserMacApplication(opened: BrowserMacApplication.library().open())
+-        windows = BrowserMacWindows(application: application, engineHost: host)
++        windows = BrowserMacWindows(application: application, engineHost: WebKitShellHost.forTests)
+         agents = BrowserMacAgents(
+             application: application, windows: windows, approvals: BrowserAgentApprovals(asking: answers))
+         space = try XCTUnwrap(application.browser.shownSpace)
+diff --git a/CrestTests/Support/BrowserStoredLibrary.swift b/CrestTests/Support/BrowserStoredLibrary.swift
+index 0459d2c..a67046e 100644
+--- a/CrestTests/Support/BrowserStoredLibrary.swift
++++ b/CrestTests/Support/BrowserStoredLibrary.swift
+@@ -142,9 +142,12 @@ struct BrowserStoredLibrary {
+ 
+     // MARK: - Actions - SQLite
+ 
++    /// Opens `file` to read it. The core closes a file it is not writing, which
++    /// takes its write-ahead log away, and macOS lets only a connection that
++    /// may write bring the log back, so one that may only read finds nothing.
+     private func withConnection<T>(to file: File, _ body: (OpaquePointer) throws -> T) throws -> T {
+         var connection: OpaquePointer?
+-        let opened = sqlite3_open_v2(url(of: file).path, &connection, SQLITE_OPEN_READONLY, nil)
++        let opened = sqlite3_open_v2(url(of: file).path, &connection, SQLITE_OPEN_READWRITE, nil)
+         guard opened == SQLITE_OK, let connection else {
+             if let connection { sqlite3_close(connection) }
+             throw LibraryError.sqlite(opened)
+diff --git a/CrestTests/Support/WebKitShellHost+Tests.swift b/CrestTests/Support/WebKitShellHost+Tests.swift
+new file mode 100644
+index 0000000..d8e5449
+--- /dev/null
++++ b/CrestTests/Support/WebKitShellHost+Tests.swift
+@@ -0,0 +1,10 @@
++@testable import Crest
++
++extension WebKitShellHost {
++    // MARK: - Static Variables
++
++    /// The host of every window a test opens. The app keeps its host until it
++    /// quits, and a window that just closed still asks it once more, so a
++    /// host that ends with its test ends too early.
++    static let forTests = WebKitShellHost()
++}
