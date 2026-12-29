@@ -1,13 +1,16 @@
 """A made-up site on port 8124 that /tmp/menu/site turns on and off. Prints what it was asked for."""
 import http.server, os, socketserver, sys, threading, time
+form = "<form method=post action=/posted><input name=words value='made up words' size=16><br><button style='font:inherit;padding:30px'>Send it</button></form>"
 def say(*a): print("SITE", *a, flush=True)
 class H(http.server.BaseHTTPRequestHandler):
-    def do_GET(self):
+    def do_GET(self): self.answer("GET")
+    def do_POST(self): self.answer("POST")
+    def answer(self, method):
         name = self.path.strip("/")
         if "." in name or "icon" in name: self.send_response(404); self.end_headers(); return
-        say("asked for", name, "cache-control=" + str(self.headers.get("Cache-Control")))
+        sent = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode(); say(method, name, sent)
         if name == "slow": time.sleep(25)
-        body = f"<!doctype html><title>{name}</title><body style='font:600 44px system-ui;padding:60px'>{name}".encode()
+        body = f"<!doctype html><title>{name}</title><body style='font:600 44px system-ui;padding:60px'>{name}{form if name == 'form' else ''}".encode()
         try:
             self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Cache-Control", "no-store"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
         except OSError: pass
