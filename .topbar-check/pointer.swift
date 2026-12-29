@@ -11,6 +11,15 @@ func at(_ i: Int) -> CGPoint { CGPoint(x: Double(a[i])!, y: Double(a[i + 1])!) }
 switch a[1] {
 case "move": post(.mouseMoved, at(2)); post(.mouseMoved, at(2))
 case "click": post(.mouseMoved, at(2)); post(.leftMouseDown, at(2)); post(.leftMouseUp, at(2))
+case "optclick":
+    post(.mouseMoved, at(2))
+    for t in [CGEventType.leftMouseDown, .leftMouseUp] {
+        let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at(2), mouseButton: .left)
+        e?.flags = .maskAlternate; e?.setIntegerValueField(.mouseEventClickState, value: 1); e?.post(tap: .cghidEventTap); usleep(60000)
+    }
+case "glide":
+    let (s, e) = (at(2), at(4))
+    for i in 0...12 { let f = Double(i) / 12; CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: s.x + (e.x - s.x) * f, y: s.y + (e.y - s.y) * f), mouseButton: .left)?.post(tap: .cghidEventTap); usleep(8000) }
 case "hold":
     let (s, e) = (at(2), at(4))
     post(.mouseMoved, s); post(.leftMouseDown, s)
