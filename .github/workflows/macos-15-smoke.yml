@@ -19,10 +19,11 @@ jobs:
   late:
     name: Runs out of time
     runs-on: blacksmith-4vcpu-ubuntu-2604
-    timeout-minutes: 1
+    timeout-minutes: 5
     continue-on-error: true
     steps:
       - run: sleep 150
+        timeout-minutes: 1
   after:
     name: Needs the failed job
     needs: build
