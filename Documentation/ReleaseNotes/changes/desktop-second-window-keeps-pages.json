@@ -7,9 +7,9 @@
       "platforms": ["windows", "linux"]
     },
     {
-      "id": "desktop-closing-shows-asking-space",
+      "id": "desktop-closing-shows-why",
       "category": "fixed",
-      "message": "When a page asks before Crest closes, its window shows the page's Space.",
+      "message": "Crest no longer stays open without showing why when a page has a question before it closes.",
       "platforms": ["windows", "linux"]
     }
   ]
