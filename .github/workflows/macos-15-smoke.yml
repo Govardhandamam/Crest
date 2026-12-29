@@ -99,20 +99,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [mac, ios]
+        app: [mac]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 381cb82a7b8067ba6668234f6cd4d48ed00255c2
+          ref: e6af12275db41457508ebe74e9f8358ccabc215d
           fetch-depth: 0
           persist-credentials: false
-      - run: git -c user.name=test -c user.email=test@example.com merge -q --no-edit eeba6aad5c356dc74ab983be049b7ef8180f3484
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: checks
-          sparse-checkout: .app-tests
+          sparse-checkout: |
+            .app-tests
+            .topbar-check
           persist-credentials: false
-      - run: rm -rf .app-tests && cp -R checks/.app-tests . && rm -rf checks
+      - run: rm -rf .app-tests && cp -R checks/.app-tests . && git apply checks/.topbar-check/full-screen.patch && rm -rf checks
       - uses: ./.github/actions/prepare-apple-build
       - run: bash .app-tests/unit.sh ${{ matrix.app }}
         timeout-minutes: 65

@@ -352,3 +352,21 @@ index 4c03758ed..26e03e226 100644
      /// How far the page's frame stands in from the window's edge along
      /// `bar`: the bar's depth, less the border the page draws inside its
      /// frame, so the page stands as far from the bar's last row as the
+diff --git a/Documentation/ReleaseNotes/changes/mac-hiding-bar-full-screen.json b/Documentation/ReleaseNotes/changes/mac-hiding-bar-full-screen.json
+new file mode 100644
+index 000000000..7fa9a1446
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/mac-hiding-bar-full-screen.json
+@@ -0,0 +1,12 @@
++{
++  "entries": [
++    {
++      "id": "mac-hiding-bar-full-screen",
++      "category": "fixed",
++      "message": "In full screen, a top bar that hides now comes out below the title bar, where its buttons can be reached, and goes again when the pointer returns to the page.",
++      "platforms": [
++        "mac"
++      ]
++    }
++  ]
++}
