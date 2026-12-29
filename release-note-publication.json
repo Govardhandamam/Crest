@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "desktop-tab-history-after-restart",
+    "development": "ipad-keyboard-menus-from-core",
     "nightly": "desktop-corners-follow-setting"
   }
 }
