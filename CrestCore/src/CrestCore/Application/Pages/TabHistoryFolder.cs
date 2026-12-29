@@ -122,7 +122,9 @@ internal sealed class TabHistoryFolder : IDisposable {
             long asked = System.Diagnostics.Stopwatch.GetTimestamp();
             worker = Task.Run(() => {
                 Probe($"{root}|start|{System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds:F0}|{Path.GetFileName(path)}");
+                long begun = System.Diagnostics.Stopwatch.GetTimestamp();
                 WriteAll();
+                Probe($"{root}|done|{System.Diagnostics.Stopwatch.GetElapsedTime(begun).TotalMilliseconds:F0}|{Path.GetFileName(path)}");
             });
         }
     }

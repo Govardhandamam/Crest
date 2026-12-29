@@ -172,7 +172,7 @@ public sealed class TabHistoryFileTests {
         var (tab, _) = launch.Browse(launch.Workspace, launch.Space, First, Second);
         launch.Clock.Advance(TabHistories.GatheringTime);
         bool settled = Settles(directory, stored => stored.SequenceEqual([tab]));
-        if (!settled) Note($"NOT SETTLED {directory.Path} tab {tab}: " + string.Join(" ; ", Directory.GetFileSystemEntries(directory.Path, "*", SearchOption.AllDirectories)));
+        if (!settled) Note($"NOT SETTLED pool threads {ThreadPool.ThreadCount} waiting {ThreadPool.PendingWorkItemCount} {directory.Path} tab {tab}: " + string.Join(" ; ", Directory.GetFileSystemEntries(directory.Path, "*", SearchOption.AllDirectories)));
         Assert.True(settled);
     }
 
@@ -187,7 +187,13 @@ public sealed class TabHistoryFileTests {
         foreach (bool looks in new[] { true, false }) {
             int missing = 0;
             var slowest = 0L;
-            Parallel.For(0, 600, new ParallelOptions { MaxDegreeOfParallelism = 4 }, _ => {
+            var threads = Enumerable.Range(0, 4).Select(_ => new Thread(() => {
+                for (int round = 0; round < 500; round++) Once();
+            })).ToArray();
+            foreach (var thread in threads) thread.Start();
+            foreach (var thread in threads) thread.Join();
+
+            void Once() {
                 using var directory = new StorageDirectory();
                 using var launch = new Launch(directory);
                 var (tab, _) = launch.Browse(launch.Workspace, launch.Space, First, Second);
@@ -203,8 +209,8 @@ public sealed class TabHistoryFileTests {
                 }, TimeSpan.FromSeconds(3));
                 if (!there) Interlocked.Increment(ref missing);
                 lock (noting) slowest = Math.Max(slowest, there ? watch.ElapsedMilliseconds : 0);
-            });
-            Note($"REPEATED looks={looks} missing {missing} of 600, slowest that came {slowest} ms");
+            }
+            Note($"REPEATED looks={looks} missing {missing} of 2000, slowest that came {slowest} ms");
         }
     }
 

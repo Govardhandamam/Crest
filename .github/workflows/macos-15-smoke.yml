@@ -7,7 +7,7 @@ jobs:
   histories:
     name: Tab history files on Windows
     runs-on: blacksmith-4vcpu-windows-2025
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       PYTHONUTF8: "1"
     steps:
@@ -18,14 +18,14 @@ jobs:
       - name: Suite and repeats
         shell: bash
         run: |
-          set -uo pipefail
-          powershell -Command "Get-MpComputerStatus | Select AMRunningMode,RealTimeProtectionEnabled,IoavProtectionEnabled | Format-List; Get-MpPreference | Select ExclusionPath | Format-List" || true
+          set +e -uo pipefail
           mise run test:core > first.log 2>&1; grep -E "^  Failed|^Failed!|^Passed!" first.log
           cd CrestCore
-          for n in 1 2 3 4 5 6 7 8; do
+          for n in $(seq 1 18); do
             mise exec -- dotnet test tests/CrestCore.Tests --no-build --nologo --filter "FullyQualifiedName!~Repeated" 2>&1 | grep -E "^  Failed|^Failed!|^Passed!"
           done
           T=$(cygpath "$(powershell -Command '[IO.Path]::GetTempPath()' | tr -d '\r')")
           echo "NOTES"; cat "$T/crest-notes.txt"
           echo "FAILED WRITES AND REMOVES"; grep -c "failed|" "$T/crest-probe.txt"; grep "failed|" "$T/crest-probe.txt" | sed 's/.*|\(write\|remove\) failed/\1 failed/' | sed -E 's/[0-9a-f]{8}-[0-9a-f-]+|crest-storage-[0-9a-f]+/ID/g' | sort | uniq -c | sort -rn | head -20
-          echo "SLOWEST WORKER STARTS (ms)"; grep "|start|" "$T/crest-probe.txt" | awk -F'|' '{print $3}' | sort -rn | head -20 | tr '\n' ' '
+          echo; echo "SLOWEST WRITES (ms)"; grep "|done|" "$T/crest-probe.txt" | awk -F'|' '{print $3}' | sort -rn | head -20 | tr '\n' ' '
+          echo; echo "SLOWEST WORKER STARTS (ms)"; grep "|start|" "$T/crest-probe.txt" | awk -F'|' '{print $3}' | sort -rn | head -20 | tr '\n' ' '
