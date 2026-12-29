@@ -1,0 +1,350 @@
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/BrowserRootShell.swift b/CrestMac/Features/Browser/BrowserRootView/Components/BrowserRootShell.swift
+index d386e9a1c..294f7f9c4 100644
+--- a/CrestMac/Features/Browser/BrowserRootView/Components/BrowserRootShell.swift
++++ b/CrestMac/Features/Browser/BrowserRootView/Components/BrowserRootShell.swift
+@@ -234,9 +234,9 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
+             presentation: sidebarPresentation,
+             width: plan.primaryWidth(keeping: model.sidebarWidth),
+             edge: sidebarEdge)
+-        let insets = plan.stageInsets {
+-            model.chrome.reveal(along: $0).isRevealed
+-        }
++        let insets = plan.stageInsets(
++            isRevealed: { model.chrome.reveal(along: $0).isRevealed },
++            clearance: { model.chrome.reveal(along: $0).clearance })
+         return ZStack(alignment: .leading) {
+             BrowserShellStagePageBounds(placement: placement, insets: insets)
+             BrowserShellStage(
+@@ -544,7 +544,8 @@ private struct BrowserNativeWindowControlsHost: View {
+             isVisible: (presentation.showsWindowControls || !isCarried) && model.chrome.layoutEditor == nil,
+             anchor: anchor,
+             carriesControls: isCarried,
+-            leavingFullScreenChanged: { [chrome = model.chrome] in chrome.isLeavingFullScreen = $0 }
++            leavingFullScreenChanged: { [chrome = model.chrome] in chrome.isLeavingFullScreen = $0 },
++            titleBarCoverChanged: { [chrome = model.chrome] in chrome.reveal(along: .top).cover(depth: $0) }
+         )
+         .frame(maxWidth: .infinity)
+         .frame(height: 0)
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/Chrome/BrowserSurfaceHoverTrackingView.swift b/CrestMac/Features/Browser/BrowserRootView/Components/Chrome/BrowserSurfaceHoverTrackingView.swift
+index 68c0c9aa7..82325bddf 100644
+--- a/CrestMac/Features/Browser/BrowserRootView/Components/Chrome/BrowserSurfaceHoverTrackingView.swift
++++ b/CrestMac/Features/Browser/BrowserRootView/Components/Chrome/BrowserSurfaceHoverTrackingView.swift
+@@ -36,9 +36,9 @@ final class BrowserSurfaceHoverTrackingView: NSView {
+     /// field — a moment after it closes, and the surface that anchors it
+     /// should still be there when it arrives.
+     static let holdReleaseDelay: TimeInterval = 0.15
+-    /// How often the view reads the pointer while it is outside the window,
+-    /// where no event reports it: about a frame at 30 Hz.
+-    private static let outsidePointerInterval: Duration = .milliseconds(33)
++    /// How often the view reads the pointer while no event reports it: about a
++    /// frame at 30 Hz.
++    private static let untrackedPointerInterval: Duration = .milliseconds(33)
+ 
+     // MARK: - Variables
+ 
+@@ -95,9 +95,10 @@ final class BrowserSurfaceHoverTrackingView: NSView {
+     /// Whether the pointer left the window through the edge the surface hides
+     /// off and has not come back in since.
+     private var hasLeftThroughHidingEdge = false
+-    /// Samples the pointer while it is out of the window, where no tracking
+-    /// area reports it, until it comes back.
+-    private var outsideWatch: Task<Void, Never>?
++    /// Samples the pointer while no tracking area reports it: out of the
++    /// window until it comes back, and on a surface the system's title bar
++    /// may cover.
++    private var untrackedWatch: Task<Void, Never>?
+ 
+     /// Whether the pointer is on the region, counting the exit margin only for
+     /// a hover already under way: the margin keeps the surface out, but never
+@@ -106,6 +107,14 @@ final class BrowserSurfaceHoverTrackingView: NSView {
+         isPointer(in: lastReportedHover == true ? trackedRect : surfaceRect)
+     }
+ 
++    /// Whether the pointer rests on a surface that hides off an edge of a
++    /// window in full screen. The system's title bar slides down over it there
++    /// with the menu bar and takes the pointer in a window of its own, so no
++    /// tracking area here hears the pointer leave from under it.
++    private var isPointerInsideUntracked: Bool {
++        hidingEdge != nil && window?.styleMask.contains(.fullScreen) == true && isPointerInside
++    }
++
+     private var isPointerOnSurface: Bool {
+         isPointer(in: surfaceRect)
+     }
+@@ -195,7 +204,7 @@ final class BrowserSurfaceHoverTrackingView: NSView {
+     }
+ 
+     isolated deinit {
+-        outsideWatch?.cancel()
++        untrackedWatch?.cancel()
+     }
+ 
+     // MARK: - Actions - Hover
+@@ -209,7 +218,7 @@ final class BrowserSurfaceHoverTrackingView: NSView {
+         notificationCenter.removeObserver(self)
+         firstResponderObservation = nil
+         trackingMenus.removeAll()
+-        stopWatchingOutside()
++        stopWatchingUntracked()
+         heldPopovers.removeAllObjects()
+         heldWindows.removeAllObjects()
+         holdReleaseRevision += 1
+@@ -283,7 +292,7 @@ final class BrowserSurfaceHoverTrackingView: NSView {
+         hasLeftThroughHidingEdge = isPointerBeyondHidingEdge
+         releaseWindowsNoLongerShown()
+         let isOutside = isPointerHeldOutside
+-        followPointer(outside: isOutside)
++        followPointer(untracked: isOutside || isPointerInsideUntracked)
+         let isHovering = isPointerInside || isOutside || (lastReportedHover == true && isHeldOpen)
+         // A newly revealed surface starts offscreen while it slides in.
+         // Absence before its first entry is not a pointer exit, unless the
+@@ -295,29 +304,30 @@ final class BrowserSurfaceHoverTrackingView: NSView {
+         onHoverChange(isHovering)
+     }
+ 
+-    /// Watches for the pointer's return while it is out past the edge the
+-    /// surface hides off. Once it is back, the hover lets go after the
+-    /// hold's usual delay, as when any other hold ends.
+-    private func followPointer(outside isOutside: Bool) {
+-        if isOutside {
+-            guard outsideWatch == nil else { return }
++    /// Watches the pointer while it is out past the edge the surface hides
++    /// off, or under the system's title bar. Once it is back over the page,
++    /// the hover lets go after the hold's usual delay, as when any other hold
++    /// ends.
++    private func followPointer(untracked isUntracked: Bool) {
++        if isUntracked {
++            guard untrackedWatch == nil else { return }
+             // The watch ends with the view as well as when cancelled.
+-            outsideWatch = Task { @MainActor [weak self] in
++            untrackedWatch = Task { @MainActor [weak self] in
+                 while !Task.isCancelled {
+-                    try? await Task.sleep(for: Self.outsidePointerInterval)
++                    try? await Task.sleep(for: Self.untrackedPointerInterval)
+                     guard let self, !Task.isCancelled else { return }
+                     refreshPointerHover()
+                 }
+             }
+-        } else if outsideWatch != nil {
+-            stopWatchingOutside()
++        } else if untrackedWatch != nil {
++            stopWatchingUntracked()
+             beginHoldRelease()
+         }
+     }
+ 
+-    private func stopWatchingOutside() {
+-        outsideWatch?.cancel()
+-        outsideWatch = nil
++    private func stopWatchingUntracked() {
++        untrackedWatch?.cancel()
++        untrackedWatch = nil
+     }
+ 
+     private func isPointer(in rect: NSRect) -> Bool {
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/NativeWindowControls/BrowserNativeWindowControlsBridge.swift b/CrestMac/Features/Browser/BrowserRootView/Components/NativeWindowControls/BrowserNativeWindowControlsBridge.swift
+index 9c1ca4ba3..c210c692a 100644
+--- a/CrestMac/Features/Browser/BrowserRootView/Components/NativeWindowControls/BrowserNativeWindowControlsBridge.swift
++++ b/CrestMac/Features/Browser/BrowserRootView/Components/NativeWindowControls/BrowserNativeWindowControlsBridge.swift
+@@ -10,10 +10,14 @@ struct BrowserNativeWindowControlsBridge: NSViewRepresentable {
+     /// Hears when the window starts to leave full screen, and when it has left
+     /// with its toolbar showing again.
+     var leavingFullScreenChanged: (Bool) -> Void = { _ in }
++    /// Hears how much of the window's top the system's title bar and the menu
++    /// bar cover in full screen, or 0 while they don't show there.
++    var titleBarCoverChanged: (CGFloat) -> Void = { _ in }
+ 
+     func makeNSView(context: Context) -> BrowserNativeWindowControlsHostView {
+         let view = BrowserNativeWindowControlsHostView()
+         view.leavingFullScreenChanged = leavingFullScreenChanged
++        view.titleBarCoverChanged = titleBarCoverChanged
+         view.configure(isVisible: isVisible, anchor: anchor, carriesControls: carriesControls)
+         return view
+     }
+@@ -23,6 +27,7 @@ struct BrowserNativeWindowControlsBridge: NSViewRepresentable {
+         context: Context
+     ) {
+         nsView.leavingFullScreenChanged = leavingFullScreenChanged
++        nsView.titleBarCoverChanged = titleBarCoverChanged
+         nsView.configure(isVisible: isVisible, anchor: anchor, carriesControls: carriesControls)
+         nsView.applyBrowserChrome()
+     }
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/NativeWindowControls/BrowserNativeWindowControlsHostView.swift b/CrestMac/Features/Browser/BrowserRootView/Components/NativeWindowControls/BrowserNativeWindowControlsHostView.swift
+index 216d48749..162bd9981 100644
+--- a/CrestMac/Features/Browser/BrowserRootView/Components/NativeWindowControls/BrowserNativeWindowControlsHostView.swift
++++ b/CrestMac/Features/Browser/BrowserRootView/Components/NativeWindowControls/BrowserNativeWindowControlsHostView.swift
+@@ -71,7 +71,11 @@ final class BrowserNativeWindowControlsHostView: NSView {
+     /// Whether the window shows the system's standard title bar: while it is
+     /// fullscreen and its title bar is revealed, and not once it starts to
+     /// leave.
+-    private var showsStandardTitleBar = false
++    private var showsStandardTitleBar = false {
++        didSet {
++            if showsStandardTitleBar != oldValue { titleBarCoverChanged(titleBarCover) }
++        }
++    }
+     /// Follows the window that holds the title bar in fullscreen, which AppKit
+     /// shows from just before the title bar slides down with the menu bar
+     /// until just after it slides away.
+@@ -80,6 +84,9 @@ final class BrowserNativeWindowControlsHostView: NSView {
+     /// Hears when the window starts to leave full screen, and when it has left
+     /// with its toolbar showing again.
+     var leavingFullScreenChanged: (Bool) -> Void = { _ in }
++    /// Hears how much of the window's top the system's title bar and the menu
++    /// bar cover in full screen, or 0 while they don't show there.
++    var titleBarCoverChanged: (CGFloat) -> Void = { _ in }
+     /// Whether the window is on its way out of full screen, as far as this
+     /// view has heard. One that is back in full screen, or that the view no
+     /// longer follows, isn't.
+@@ -89,6 +96,17 @@ final class BrowserNativeWindowControlsHostView: NSView {
+         }
+     }
+ 
++    /// How much of the window's top the revealed title bar covers in full
++    /// screen, with the menu bar above it. Beside a camera housing, the menu
++    /// bar has the room above the window.
++    private var titleBarCover: CGFloat {
++        guard showsStandardTitleBar, let window, let screen = window.screen,
++            let titleBar = window.standardWindowButton(.closeButton)?.superview
++        else { return 0 }
++        let menuBar = NSApp.mainMenu?.menuBarHeight ?? 0
++        return titleBar.frame.height + max(0, menuBar - (screen.frame.maxY - window.frame.maxY))
++    }
++
+     /// How far below AppKit's own place the close button stands now, partway
+     /// through a move or wherever the last one left it.
+     var windowControlsDrop: CGFloat {
+diff --git a/CrestMac/Features/Layout/Components/BrowserLayoutGrowingBar.swift b/CrestMac/Features/Layout/Components/BrowserLayoutGrowingBar.swift
+index d703a0973..8f6da3746 100644
+--- a/CrestMac/Features/Layout/Components/BrowserLayoutGrowingBar.swift
++++ b/CrestMac/Features/Layout/Components/BrowserLayoutGrowingBar.swift
+@@ -9,15 +9,16 @@ struct BrowserLayoutGrowingBar: ViewModifier, Animatable {
+ 
+     /// How much of the bar is out: none of it at 0, all of it at 1.
+     nonisolated var share: CGFloat
+-    let depth: CGFloat
++    /// How deep all of it stands, with any room the system covers over it.
++    nonisolated var depth: CGFloat
+     let model: BrowserRootModel
+     let ground: BrowserLayoutGrownBorder.Ground
+     /// The window's buttons, where the bar holds them.
+     let windowControls: BrowserWindowControlsAnchor?
+ 
+-    nonisolated var animatableData: CGFloat {
+-        get { share }
+-        set { share = newValue }
++    nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
++        get { AnimatablePair(share, depth) }
++        set { (share, depth) = (newValue.first, newValue.second) }
+     }
+ 
+     private var isAway: Bool { share <= 0 }
+diff --git a/CrestMac/Features/Layout/Components/BrowserLayoutHidingBar.swift b/CrestMac/Features/Layout/Components/BrowserLayoutHidingBar.swift
+index 69e320bfa..bf82c3525 100644
+--- a/CrestMac/Features/Layout/Components/BrowserLayoutHidingBar.swift
++++ b/CrestMac/Features/Layout/Components/BrowserLayoutHidingBar.swift
+@@ -33,16 +33,21 @@ struct BrowserLayoutHidingBar: View {
+ 
+     @ViewBuilder private var surface: some View {
+         let pieces = BrowserLayoutBarView(bar: bar, context: context).frame(height: bar.height)
++        let depth = bar.height + reveal.clearance
+         if bar.region.edge == .top {
+             pieces
++                .frame(height: depth, alignment: .bottom)
+                 .background { BrowserWindowTitleBarSurface() }
+                 .modifier(BrowserLayoutRevealHold(reveal: reveal, edge: bar.region.edge))
+                 .modifier(
+                     BrowserLayoutGrowingBar(
+-                        share: reveal.isRevealed ? 1 : 0, depth: bar.height, model: context.model, ground: ground,
++                        share: reveal.isRevealed ? 1 : 0, depth: depth, model: context.model, ground: ground,
+                         windowControls: bar.holdsWindowButtons ? context.windowControls : nil)
+                 )
+                 .animation(CrestMotion.chrome.unlessReducingMotion(reduceMotion), value: reveal.isRevealed)
++                .animation(CrestMotion.chrome.unlessReducingMotion(reduceMotion), value: reveal.clearance)
++                // The room over it in full screen reaches down over the page.
++                .frame(height: bar.height, alignment: .top)
+         } else {
+             pieces
+                 .modifier(
+diff --git a/CrestMac/Features/Layout/Models/BrowserLayoutEdgeReveal.swift b/CrestMac/Features/Layout/Models/BrowserLayoutEdgeReveal.swift
+index d6f9dd784..e42f418d4 100644
+--- a/CrestMac/Features/Layout/Models/BrowserLayoutEdgeReveal.swift
++++ b/CrestMac/Features/Layout/Models/BrowserLayoutEdgeReveal.swift
+@@ -24,6 +24,17 @@ final class BrowserLayoutEdgeReveal {
+         set { publish(newValue, into: \.isRevealedStorage, as: \.isRevealed) }
+     }
+     @ObservationIgnored private var isRevealedStorage = false
++    /// How far from its edge it stands while it shows: past the system's title
++    /// bar, which slides down over the top of a window in full screen along
++    /// with the menu bar. It keeps that place until it has gone again, so it
++    /// stays under a pointer that came down to it as the title bar goes.
++    private(set) var clearance: CGFloat {
++        get { observed(\.clearanceStorage, as: \.clearance) }
++        set { publish(newValue, into: \.clearanceStorage, as: \.clearance) }
++    }
++    @ObservationIgnored private var clearanceStorage: CGFloat = 0
++    /// How much of the window along its edge the system covers now.
++    @ObservationIgnored private var coveredDepth: CGFloat = 0
+     /// Whether it came out for the pointer reaching its edge.
+     private(set) var isRevealedByPointer = false
+     /// Whether the pointer holds it out.
+@@ -52,6 +63,12 @@ final class BrowserLayoutEdgeReveal {
+         if needs { reveal() } else { hideSoon() }
+     }
+ 
++    /// The system covers `depth` of the window along its edge, or none of it.
++    func cover(depth: CGFloat) {
++        coveredDepth = depth
++        if isRevealed { clearance = max(clearance, depth) }
++    }
++
+     /// Puts it away at once, as when its region no longer hides or is gone.
+     func end() {
+         isHeld = false
+@@ -62,6 +79,7 @@ final class BrowserLayoutEdgeReveal {
+     private func reveal() {
+         hiding?.cancel()
+         hiding = nil
++        if !isRevealed { clearance = coveredDepth }
+         isRevealed = true
+     }
+ 
+diff --git a/CrestMac/Features/Layout/Models/BrowserLayoutPlan.swift b/CrestMac/Features/Layout/Models/BrowserLayoutPlan.swift
+index 4c03758ed..bac7ffefd 100644
+--- a/CrestMac/Features/Layout/Models/BrowserLayoutPlan.swift
++++ b/CrestMac/Features/Layout/Models/BrowserLayoutPlan.swift
+@@ -262,8 +262,9 @@ struct BrowserLayoutPlan {
+ 
+     /// What the bars and the side across from the sidebar take from the
+     /// page. A bar that hides until pointed at takes none of it, and takes
+-    /// presses only along the edge until it shows, as `isRevealed` says.
+-    @MainActor func stageInsets(isRevealed: (LayoutEdge) -> Bool) -> BrowserShellStageInsets {
++    /// presses only along the edge until it shows, as `isRevealed` says. One
++    /// that shows below the system's title bar stands `clearance` from its edge.
++    @MainActor func stageInsets(isRevealed: (LayoutEdge) -> Bool, clearance: (LayoutEdge) -> CGFloat) -> BrowserShellStageInsets {
+         let secondaryHides = secondary?.hides ?? false
+         let showsSecondary = secondary.map { isRevealed($0.region.edge) } ?? false
+         return BrowserShellStageInsets(
+@@ -272,7 +273,7 @@ struct BrowserLayoutPlan {
+             secondaryWidth: secondaryWidth,
+             secondaryFloats: secondaryHides,
+             secondaryReach: secondaryHides && !showsSecondary ? Self.revealStrip : nil,
+-            topReach: top.map { $0.reach(revealed: isRevealed($0.region.edge)) } ?? 0,
++            topReach: top.map { reach(of: $0, isRevealed: isRevealed, clearance: clearance) } ?? 0,
+             bottomReach: bottom.map { $0.reach(revealed: isRevealed($0.region.edge)) } ?? 0,
+             pageFloor: pageFloor,
+             reach: stageReach,
+@@ -280,6 +281,13 @@ struct BrowserLayoutPlan {
+             topLeadDepth: Self.barHeight(rows: 1))
+     }
+ 
++    private func reach(
++        of bar: Bar, isRevealed: (LayoutEdge) -> Bool, clearance: (LayoutEdge) -> CGFloat
++    ) -> CGFloat {
++        let shows = isRevealed(bar.region.edge)
++        return bar.reach(revealed: shows) + (bar.hides && shows ? clearance(bar.region.edge) : 0)
++    }
++
+     /// How far the page's frame stands in from the window's edge along
+     /// `bar`: the bar's depth, less the border the page draws inside its
+     /// frame, so the page stands as far from the bar's last row as the
