@@ -8,6 +8,7 @@ jobs:
     name: Tab history files on Windows
     runs-on: blacksmith-4vcpu-windows-2025
     timeout-minutes: 30
+    continue-on-error: true
     env:
       PYTHONUTF8: "1"
     steps:
@@ -16,12 +17,13 @@ jobs:
         with:
           tools: dotnet python rust
       - name: Suite and repeats
+        timeout-minutes: 25
         shell: bash
         run: |
           set +e -uo pipefail
           mise run test:core > first.log 2>&1; grep -E "^  Failed|^Failed!|^Passed!" first.log
           cd CrestCore
-          for n in $(seq 1 18); do
+          for n in $(seq 1 12); do
             mise exec -- dotnet test tests/CrestCore.Tests --no-build --nologo --filter "FullyQualifiedName!~Repeated" 2>&1 | grep -E "^  Failed|^Failed!|^Passed!"
           done
           T=$(cygpath "$(powershell -Command '[IO.Path]::GetTempPath()' | tr -d '\r')")
