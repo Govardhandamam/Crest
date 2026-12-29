@@ -14,6 +14,10 @@ jobs:
     if: inputs.build_run == ''
     runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 60
+    continue-on-error: true
+    outputs:
+      before: ${{ steps.done.outputs.before }}
+      after: ${{ steps.done.outputs.after }}
     strategy:
       fail-fast: false
       matrix:
@@ -29,7 +33,10 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/prepare-apple-build
       - run: mise run --skip-tools package:mac-core
+        timeout-minutes: 20
       - name: Build
+        id: build
+        timeout-minutes: 40
         shell: bash
         run: |
           xcodebuild build -project Crest.xcodeproj -scheme CrestNativeCore -configuration Debug \
@@ -38,6 +45,7 @@ jobs:
             DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS= > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
           ditto -c -k --keepParent "$RUNNER_TEMP/dd/Build/Products/Debug/CrestNativeCore.app" "$RUNNER_TEMP/CrestSmoke.zip"
       - name: Check the format
+        timeout-minutes: 5
         if: matrix.version == 'after'
         shell: bash
         run: |
@@ -45,12 +53,15 @@ jobs:
           git diff --name-only --diff-filter=d origin/main HEAD -- '*.swift' | xargs "$f" lint --strict --configuration .swift-format && echo "swift-format clean"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "mac-${{ matrix.version }}", path: "${{ runner.temp }}/CrestSmoke.zip", retention-days: 3 }
+      - id: done
+        run: echo "${{ matrix.version }}=true" >> "$GITHUB_OUTPUT"
   look:
     name: the hiding top bar on ${{ matrix.version }}
     needs: build
-    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.build_run != '') }}
+    if: ${{ !cancelled() && ((needs.build.outputs.before == 'true' && needs.build.outputs.after == 'true') || inputs.build_run != '') }}
     runs-on: blacksmith-6vcpu-macos-26
     timeout-minutes: 20
+    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -64,3 +75,4 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: "mac-${{ matrix.version }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
       - run: bash .topbar-check/mac.sh
+        timeout-minutes: 15

@@ -2,6 +2,8 @@ set -uo pipefail
 here="$PWD/.topbar-check"; cd "$RUNNER_TEMP"; sw_vers | tail -2; ditto -x -k CrestSmoke.zip smoke; app="$PWD/smoke/CrestNativeCore.app"; xattr -cr "$app"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
 swiftc -O -o frames "$here/frames.swift"; swiftc -O -o pointer "$here/pointer.swift"; swiftc -O -o ax "$here/ax.swift" 2>/dev/null
+echo 'import AppKit; print("reduces motion:", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)' > rm.swift; swiftc -o rm-check rm.swift; ./rm-check
+defaults read com.apple.universalaccess 2>&1 | head -20; defaults write com.apple.universalaccess reduceMotion -bool false; defaults write com.apple.Accessibility ReduceMotionEnabled -bool false; sudo -n defaults write "$HOME/Library/Preferences/com.apple.universalaccess" reduceMotion -bool false; killall cfprefsd; sleep 2; ./rm-check
 id=topbar; defaults write "com.pauldavis.crest.isolated.$id" crest.onboarding.completed -bool YES
 X=40; Y=40; W=1360; H=860
 se() { osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid)" -e "$1" -e 'end tell' 2>&1 | tail -1; }
@@ -21,14 +23,14 @@ film() { away; screencapture -v -V 4 -R$X,$Y,$W,$H -x "$1.mov" >/dev/null 2>&1 &
   s=$(sysctl -n hw.model); ./frames "$1.mov" "$1-frames.png" 0 $((W)) 130; sips -s format jpeg -s formatOptions 60 "$1-frames.png" --out "$1-frames.jpg" >/dev/null; echo "SHOT $VERSION-$1-frames $(base64 -i "$1-frames.jpg" | tr -d '\n')"
   avconvert -s "$1.mov" -o "$1.mp4" -p Preset1920x1080 --replace >/dev/null 2>&1; [ -s "$1.mp4" ] && base64 -i "$1.mp4" | tr -d '\n' | fold -w 60000 | awk -v n="$VERSION-$1" '{print "PART " n " " NR " " $0}'; }
 (cd "$here" && python3 -m http.server 8123 --bind 127.0.0.1 >/dev/null 2>&1 &)
-launch; page page.html; ./pointer windows | grep -v " 25 " | head; se 'get name of every menu item of menu "View" of menu bar 1'; se 'get name of every menu item of menu 1 of menu item "Layout" of menu "View" of menu bar 1'
+launch; page page.html; at 861 399; ./pointer windows | grep -v " 25 " | head; se 'get name of every menu item of menu "View" of menu bar 1'; se 'get name of every menu item of menu 1 of menu item "Layout" of menu "View" of menu bar 1'
 hides() { layout "Customize Layout…"; ./ax "$pid" "Top" | head -5; ./ax "$pid" "Top" "Hide Until Pointed At"; sleep 1; shot "$1-editor"; esc; esc; sleep 1; }
 layout "Top Bar"; hides topbar; away; shot topbar-away; out; shot topbar-out; film topbar
 echo "BUTTONS"; out; ./ax "$pid" "close" | head -3; se 'get {position, size} of every button of window 1'
 echo "PRESS"; away; echo "before: $(title)"; for y in 14 20 40 60 80; do ./pointer glide $((X+700)) $((Y+420)) $((X+700)) $((Y+1)); sleep 0.7; ./pointer glide $((X+700)) $((Y+30)) $((X+700)) $((Y+y+50)); ./pointer click $((X+700)) $((Y+y+50)); sleep 0.6; echo "pressed at $((y+50)): $(title)"; done
-echo "PEEK"; away; ./pointer optclick $((X+510)) $((Y+48)); sleep 2.5; ./pointer move $((X+700)) $((Y+420)); sleep 1; shot topbar-peek-away; out; shot topbar-peek-out; esc; sleep 1
+echo "PEEK"; away; ./pointer optclick $((X+558)) $((Y+92)); sleep 2.5; ./pointer move $((X+700)) $((Y+420)); sleep 1; shot topbar-peek-away; out; shot topbar-peek-out; esc; sleep 1
 echo "SPLIT"; key 'keystroke "t" using command down'; esc; page page.html?two
 osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid)" -e 'repeat with m in menu bar items of menu bar 1' -e 'repeat with i in menu items of menu 1 of m' -e 'if name of i is "Split With Next Tab" then' -e 'click i' -e 'return "split from the menu " & name of m' -e 'end if' -e 'end repeat' -e 'end repeat' -e 'end tell' 2>&1 | tail -1
 sleep 2; away; shot split-away; out; shot split-out; film split
 layout "Tab Strip"; hides tabstrip; away; shot tabstrip-away; out; shot tabstrip-out; film tabstrip
-kill $pid; log show --last 6m --predicate 'process == "CrestNativeCore" AND messageType >= error' --style compact 2>/dev/null | grep -i "swiftui\|modifying\|cycle" | sort -u | head -5; exit 0
+echo "PASS: the script ran to its end"; kill $pid; log show --last 6m --predicate 'process == "CrestNativeCore" AND messageType >= error' --style compact 2>/dev/null | grep -i "swiftui\|modifying\|cycle" | sort -u | head -5; exit 0
