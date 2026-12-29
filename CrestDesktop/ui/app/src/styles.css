@@ -3197,6 +3197,21 @@ button.settings-icon-button:hover {
     overflow: hidden;
 }
 
+/* One too narrow for its Spaces scrolls, fading at an end by as much as lies hidden past it. */
+.space-picker-lane.overflows {
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Keyboard focus brings a Space clear of the fade. */
+    scroll-padding-inline: var(--crest-layout-space-switcher-fade);
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        black var(--lane-fade-start),
+        black calc(100% - var(--lane-fade-end)),
+        transparent
+    );
+}
+
 /* When every Space fits, let a lifted crest scale and float above the track without clipping. */
 .space-picker-lane:not(.overflows) {
     overflow: visible;
@@ -3273,17 +3288,6 @@ button.settings-icon-button:hover {
 
 .space-picker-selection {
     left: 0;
-}
-
-.space-picker-overflow {
-    flex: none;
-    display: grid;
-    place-items: center;
-    color: rgb(var(--primary-rgb) / 0.85);
-}
-
-.space-picker-overflow:disabled {
-    opacity: 0.3;
 }
 
 /* A Space's identity: its crest, or its symbol or emoji, and its lock. */
