@@ -1,5 +1,5 @@
 set -uo pipefail
-id=$(xcrun simctl list devices available | grep -E "iPhone 17 Pro \(" | grep -oE "[0-9A-F-]{36}" | tail -1)
+id=$(bash .app-tests/device.sh) || exit 1; echo "device $id"
 common=(-project Crest.xcodeproj -configuration Debug -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= ENABLE_TESTABILITY=YES
   'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CREST_TEST_FIXTURES' -scheme CrestMobile -destination "platform=iOS Simulator,id=$id")
 xcodebuild build-for-testing "${common[@]}" > build.log 2>&1 || { echo BUILDFAILED; grep -E "error:" build.log | sort -u | cut -c1-400 | head; exit 1; }

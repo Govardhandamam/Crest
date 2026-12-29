@@ -4,7 +4,7 @@ common=(-project Crest.xcodeproj -configuration Release -derivedDataPath "$RUNNE
   ENABLE_TESTABILITY=YES 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CREST_TEST_FIXTURES')
 if [ "$1" = mac ]; then scheme=Crest; build='platform=macOS,arch=arm64'; run="$build"; only=CrestTests
 else
-  id=$(xcrun simctl list devices available | grep -E "iPhone 17 Pro \(" | grep -oE "[0-9A-F-]{36}" | tail -1)
+  id=$(bash .app-tests/device.sh) || exit 1; echo "device $id"
   scheme=CrestMobile; build='generic/platform=iOS Simulator'; run="platform=iOS Simulator,id=$id"; only=CrestMobileTests
 fi
 sw_vers -productVersion; xcodebuild -version | head -1; git log -1 --format='%h %s'
