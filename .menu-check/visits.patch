@@ -1,0 +1,299 @@
+From e5e682a161b27368d92a7c61a13a4fdad0ab78f1 Mon Sep 17 00:00:00 2001
+From: Paul Davis <pauldavis101@gmail.com>
+Date: Tue, 29 Dec 2026 09:37:00 +0000
+Subject: [PATCH] fix(core): count no visit for a tab a launch brings back
+
+A launch loads again the tabs that were loaded when Crest ended, and each
+finished load was recorded as a visit. The tab's address moved to the top of
+History, gained a visit at every start, and climbed in address suggestions.
+
+The core now knows which pages bring a tab back as Crest starts. The first
+document such a page finishes at the tab's own address is no visit; its entry
+only takes the page's title. Loading it again, being sent elsewhere, or loading
+a tab the launch left unloaded still counts.
+
+Signed-off-by: Paul Davis <pauldavis101@gmail.com>
+---
+ .../Pages/Events/NavigationFinished.cs        |  5 +-
+ .../Application/Pages/Intents/OpenPage.cs     |  5 +-
+ .../src/CrestCore/Application/Pages/Page.cs   | 13 +++
+ .../CrestCore/Application/Pages/PageEdit.cs   |  9 +-
+ .../Application/Pages/TabReopening.cs         | 16 +++-
+ .../Pages/TabReopeningTests.cs                | 90 +++++++++++++++++++
+ .../changes/reopened-tabs-no-visits.json      |  9 ++
+ 7 files changed, 139 insertions(+), 8 deletions(-)
+ create mode 100644 Documentation/ReleaseNotes/changes/reopened-tabs-no-visits.json
+
+diff --git a/CrestCore/src/CrestCore/Application/Pages/Events/NavigationFinished.cs b/CrestCore/src/CrestCore/Application/Pages/Events/NavigationFinished.cs
+index a48ebf953..a81e600b3 100644
+--- a/CrestCore/src/CrestCore/Application/Pages/Events/NavigationFinished.cs
++++ b/CrestCore/src/CrestCore/Application/Pages/Events/NavigationFinished.cs
+@@ -5,7 +5,8 @@ namespace CrestCore.Contracts;
+ /// A page's navigation finished at `Url`, titled `Title`, which is empty for a
+ /// page that has no title of its own yet. The core records the first finish
+ /// of each document: the tab that owns the page shows the address and title,
+-/// and the Space's history holds a visit. A move within the document finishes
++/// and the Space's history holds a visit, unless the document is the one the
++/// tab showed when Crest last ended. A move within the document finishes
+ /// once its title settles. A title the page gives the document later reaches
+ /// the record through `PageStateChanged`.
+ public sealed record NavigationFinished(Guid PageId, string Url, string Title) : PageEvent(PageId) {
+@@ -16,7 +17,7 @@ public sealed record NavigationFinished(Guid PageId, string Url, string Title) :
+         var now = pages.Clock.Now;
+         if (page.Finish(Url, Title, now))
+             pages.Edit(page, new NavigationRecord(page.Id, page.SpaceId, now, page.TabId, Url, Title, page.Icon, pages.Ids.Next(),
+-                page.RecordsMove), turn.Changes);
++                page.RecordsMove, page.RecordsVisit), turn.Changes);
+     }
+ 
+     #endregion
+diff --git a/CrestCore/src/CrestCore/Application/Pages/Intents/OpenPage.cs b/CrestCore/src/CrestCore/Application/Pages/Intents/OpenPage.cs
+index e5667287c..dbd33e882 100644
+--- a/CrestCore/src/CrestCore/Application/Pages/Intents/OpenPage.cs
++++ b/CrestCore/src/CrestCore/Application/Pages/Intents/OpenPage.cs
+@@ -27,7 +27,8 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
+     /// relaunch takes on what its file holds, brought up to the address the tab
+     /// shows. A history the platform's own
+     /// archive brought back expects the platform to restore that engine's
+-    /// history.
++    /// history. A page that brings back a tab as Crest starts shows again what
++    /// the person already visited, so that document is no visit.
+     internal override void Apply(Pages pages, CoreTurn turn) => Create(pages, turn, quickWindowFrameId: null);
+ 
+     internal void Create(Pages pages, CoreTurn turn, Guid? quickWindowFrameId, bool standalone = false) {
+@@ -48,6 +49,8 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
+             openedByPage: opener is not null, openerTabId: TabId is null ? null : opener?.TabId ?? history?.OpenerTabId,
+             sourceTabId: opener?.TabId);
+         page.QuickWindowFrameId = quickWindowFrameId;
++        if (tab is not null && opener is null && (tab.Url ?? tab.SavedUrl) is { } returned && pages.Reopening.Returns(WorkspaceId, WindowId, tab.Id))
++            page.Returning(returned);
+         pages.Add(page);
+         var restore = TabId is { } tabId ? pages.Kept.TakeState(WorkspaceId, space, tabId, engine.Kind) : null;
+         if (restore is not null) page.Restoring(restore.Url);
+diff --git a/CrestCore/src/CrestCore/Application/Pages/Page.cs b/CrestCore/src/CrestCore/Application/Pages/Page.cs
+index 704f352f6..24da66aa0 100644
+--- a/CrestCore/src/CrestCore/Application/Pages/Page.cs
++++ b/CrestCore/src/CrestCore/Application/Pages/Page.cs
+@@ -253,6 +253,14 @@ internal sealed class Page {
+     /// it showed, rather than of a document it loaded.
+     public bool RecordsMove { get; private set; }
+ 
++    /// The address the page brings back as Crest starts, until a document
++    /// finishes in it.
++    private string? returned;
++
++    /// Whether the record the page began last is a visit, rather than what its
++    /// tab showed when Crest ended.
++    public bool RecordsVisit { get; private set; } = true;
++
+     /// The document's record, while its title follows the page's: the title
+     /// it last gave the tab and history, empty when the page had none, when
+     /// it was recorded, and how often its visit took a later title.
+@@ -485,6 +493,8 @@ internal sealed class Page {
+         DocumentAddress = url;
+         isRecorded = true;
+         record = (title, now, 0);
++        RecordsVisit = returned is not { } address || !Canonical(address).IsSamePage(Canonical(url));
++        returned = null;
+         return true;
+     }
+ 
+@@ -603,6 +613,9 @@ internal sealed class Page {
+         shown = shown with { PendingUrl = url };
+     }
+ 
++    /// The page brings back the tab that showed `url` when Crest ended.
++    public void Returning(string url) => returned = url;
++
+     /// Another page opened this one for `url`, which it names until it shows
+     /// a document. One opened for no address of a site shows an empty document
+     /// at once, so it names nothing it heads to later.
+diff --git a/CrestCore/src/CrestCore/Application/Pages/PageEdit.cs b/CrestCore/src/CrestCore/Application/Pages/PageEdit.cs
+index 3c0a91dae..3507a5fa6 100644
+--- a/CrestCore/src/CrestCore/Application/Pages/PageEdit.cs
++++ b/CrestCore/src/CrestCore/Application/Pages/PageEdit.cs
+@@ -70,9 +70,10 @@ internal abstract record PageEdit(Guid PageId, Guid SpaceId, DateTimeOffset At)
+ /// `SameDocument`, moved there within the document it shows. The page's tab,
+ /// when it has one, shows the address and title and wears the document's icon
+ /// when its icon follows the page; the Space's history holds a visit, which
+-/// takes `VisitId` when the address has no entry yet.
++/// takes `VisitId` when the address has no entry yet. Without a `Visit`, an
++/// entry the address has takes the title and stays where it is.
+ internal sealed record NavigationRecord(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid? TabId, string Url, string Title,
+-    PageIcon? Icon, Guid VisitId, bool SameDocument = false) : PageEdit(PageId, SpaceId, At) {
++    PageIcon? Icon, Guid VisitId, bool SameDocument = false, bool Visit = true) : PageEdit(PageId, SpaceId, At) {
+     #region Variables
+ 
+     /// A feed moves within its document with every post it shows.
+@@ -102,9 +103,9 @@ internal sealed record NavigationRecord(Guid PageId, Guid SpaceId, DateTimeOffse
+         return (space, favicon, saved);
+     }
+ 
+-    /// The history holds a visit.
++    /// The history holds the visit, if it is one.
+     public override IReadOnlyList<HistoryEntryState>? Recorded(IReadOnlyList<HistoryEntryState> history, DateTimeOffset now) =>
+-        HistoryEntryState.Visit(history, Url, Title, now, VisitId);
++        Visit ? HistoryEntryState.Visit(history, Url, Title, now, VisitId) : HistoryEntryState.Retitle(history, Url, Title);
+ 
+     public override IEnumerable<Change> Announced(Guid workspaceId) => [new NavigationRecorded(PageId, workspaceId, SpaceId, TabId, Url)];
+ 
+diff --git a/CrestCore/src/CrestCore/Application/Pages/TabReopening.cs b/CrestCore/src/CrestCore/Application/Pages/TabReopening.cs
+index 581c1b8e6..24c78b61d 100644
+--- a/CrestCore/src/CrestCore/Application/Pages/TabReopening.cs
++++ b/CrestCore/src/CrestCore/Application/Pages/TabReopening.cs
+@@ -44,6 +44,9 @@ internal sealed class TabReopening {
+     private readonly List<LoadedTab> waiting;
+     private readonly Dictionary<LoadedTab, Load> loading = [];
+ 
++    /// The tabs the launch loads again that no page has opened for yet.
++    private readonly HashSet<LoadedTab> returning;
++
+     /// The windows this launch reopens, and those ready to load tabs.
+     private readonly IReadOnlySet<Guid> expected;
+     private readonly HashSet<Guid> ready = [];
+@@ -65,6 +68,7 @@ internal sealed class TabReopening {
+         ArgumentNullException.ThrowIfNull(device);
+         this.device = device;
+         waiting = [.. device.LoadedTabs];
++        returning = [.. waiting];
+         expected = device.SavedWindowsForLaunch().ToHashSet();
+     }
+ 
+@@ -96,7 +100,17 @@ internal sealed class TabReopening {
+     }
+ 
+     /// The tabs still waiting stay unloaded.
+-    internal void Stop() => waiting.Clear();
++    internal void Stop() {
++        waiting.Clear();
++        returning.IntersectWith(loading.Keys);
++    }
++
++    /// Whether a page opening for `tabId` in `windowId` brings back what the
++    /// tab showed when Crest ended. True once for each tab the launch loads
++    /// again: a page it opens later is the person's doing.
++    internal bool Returns(Guid workspaceId, Guid windowId, Guid tabId) => workspaceId == device.PersistentWorkspace
++        && returning.RemoveWhere(tab => tab.TabId == tabId
++            && (device.Platform.SharesPagesAcrossWindows || tab.WindowId == windowId)) > 0;
+ 
+     #endregion
+ 
+diff --git a/CrestCore/tests/CrestCore.Tests/Pages/TabReopeningTests.cs b/CrestCore/tests/CrestCore.Tests/Pages/TabReopeningTests.cs
+index 5fec0bcc7..e29247cf3 100644
+--- a/CrestCore/tests/CrestCore.Tests/Pages/TabReopeningTests.cs
++++ b/CrestCore/tests/CrestCore.Tests/Pages/TabReopeningTests.cs
+@@ -155,6 +155,96 @@ public sealed class TabReopeningTests : IDisposable {
+         Assert.NotEqual(first, elsewhere);
+     }
+ 
++    [Theory]
++    [InlineData(true)]
++    [InlineData(false)]
++    public void ATabALaunchBringsBackIsNoVisitUntilThePersonGoesSomewhere(bool corePages) {
++        const string shownUrl = "https://shown.example/", behindUrl = "https://behind.example/", readUrl = "https://read.example/";
++        var platform = corePages ? DevicePlatform.Windows : DevicePlatform.Mobile;
++        var fixture = SavedSession();
++        Guid behind, shown;
++        IReadOnlyList<HistoryEntryState> kept;
++        static IReadOnlyList<HistoryEntryState> History(CrestApp app, Guid workspace, Guid space) =>
++            app.Workspace(workspace).Current.Spaces.First(held => held.Id == space).History;
++        {
++            var (app, engine, _, workspace) = Run(platform, fixture.Document["session"]!);
++            using var disposal = app;
++            Launch(app, workspace);
++            (behind, var behindPage) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, behindUrl);
++            Browse(app, engine, behindPage, behindUrl, "Behind");
++            (shown, var shownPage) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, shownUrl);
++            Browse(app, engine, shownPage, shownUrl, "Shown");
++            clock.Now += TimeSpan.FromMinutes(1);
++            // Read last, in a page that is no tab.
++            var read = Guid.NewGuid();
++            app.Send(new OpenPage(read, workspace, fixture.Space, null, window, TransientPresentation.Peek));
++            app.Report(engine, new PageCreated(read));
++            Browse(app, engine, read, readUrl, "Read");
++            app.Send(new ReleasePage(read, KeepsState: false));
++            app.Send(new FinishReopeningPages());
++            Settle(app);
++            kept = History(app, workspace, fixture.Space);
++            Assert.Equal([readUrl, shownUrl, behindUrl], kept.Take(3).Select(entry => entry.Url));
++        }
++        var (relaunched, again, _, reopened) = Run(platform);
++        using var secondDisposal = relaunched;
++        clock.Now += TimeSpan.FromDays(1);
++        Launch(relaunched, reopened);
++        Guid PageFor(Guid tab) {
++            if (relaunched.Pages.All.FirstOrDefault(page => page.TabId == tab) is { } open) return open.Id;
++            var page = Guid.NewGuid();
++            relaunched.Send(new OpenPage(page, reopened, fixture.Space, tab, window));
++            return page;
++        }
++        var (first, second) = (PageFor(shown), PageFor(behind));
++        foreach (var page in new[] { first, second }) relaunched.Report(again, new PageCreated(page));
++        Browse(relaunched, again, first, shownUrl, "Shown today");
++        Browse(relaunched, again, second, behindUrl, "Behind");
++        // Neither moves up or counts, and an entry still takes the page's new title.
++        Assert.Equal(kept.Select(entry => entry.Url == shownUrl ? entry with { Title = "Shown today" } : entry),
++            History(relaunched, reopened, fixture.Space));
++
++        // Loading it again, or going elsewhere, is the person's doing.
++        Browse(relaunched, again, first, shownUrl, "Shown today");
++        Assert.Equal((shownUrl, 2), (History(relaunched, reopened, fixture.Space)[0].Url, History(relaunched, reopened, fixture.Space)[0].VisitCount));
++        Browse(relaunched, again, second, readUrl, "Read");
++        Assert.Equal((readUrl, 2), (History(relaunched, reopened, fixture.Space)[0].Url, History(relaunched, reopened, fixture.Space)[0].VisitCount));
++    }
++
++    [Fact]
++    public void AReturnedTabThatLeadsElsewhereAndOneThePersonLoadsAreVisits() {
++        const string signIn = "https://behind.example/sign-in", shownUrl = "https://shown.example/";
++        var fixture = SavedSession();
++        Guid behind, shown;
++        {
++            var (app, engine, _, workspace) = Run(DevicePlatform.Mobile, fixture.Document["session"]!);
++            using var disposal = app;
++            Launch(app, workspace);
++            (behind, var behindPage) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, "https://behind.example/");
++            Browse(app, engine, behindPage, "https://behind.example/", "Behind");
++            (shown, var shownPage) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, shownUrl);
++            Browse(app, engine, shownPage, shownUrl, "Shown");
++            app.Send(new FinishReopeningPages());
++            Settle(app);
++        }
++        var (relaunched, again, _, reopened) = Run(DevicePlatform.Mobile);
++        using var secondDisposal = relaunched;
++        HistoryEntryState Latest() => relaunched.Workspace(reopened).Current.Spaces.First(held => held.Id == fixture.Space).History[0];
++        Assert.Equal([shown], Asked(Launch(relaunched, reopened)));
++        var redirected = Guid.NewGuid();
++        relaunched.Send(new OpenPage(redirected, reopened, fixture.Space, shown, window));
++        relaunched.Report(again, new PageCreated(redirected));
++        Browse(relaunched, again, redirected, signIn, "Sign in");
++        Assert.Equal((signIn, 1), (Latest().Url, Latest().VisitCount));
++        // The system asks for memory, so the launch leaves the other to the person.
++        relaunched.Send(new ReportMemoryPressure(MemoryPressureLevel.Warning));
++        var picked = Guid.NewGuid();
++        relaunched.Send(new OpenPage(picked, reopened, fixture.Space, behind, window));
++        relaunched.Report(again, new PageCreated(picked));
++        Browse(relaunched, again, picked, "https://behind.example/", "Behind");
++        Assert.Equal(("https://behind.example/", 2), (Latest().Url, Latest().VisitCount));
++    }
++
+     [Fact]
+     public void ALockedSpacesTabsWaitUntilItIsUnlocked() {
+         var session = GuardedSession(withOpenSecondSpace: true);
+diff --git a/Documentation/ReleaseNotes/changes/reopened-tabs-no-visits.json b/Documentation/ReleaseNotes/changes/reopened-tabs-no-visits.json
+new file mode 100644
+index 000000000..cd842cea3
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/reopened-tabs-no-visits.json
+@@ -0,0 +1,9 @@
++{
++  "entries": [
++    {
++      "id": "reopened-tabs-no-visits",
++      "category": "fixed",
++      "message": "Tabs that reopen when Crest starts no longer count as new visits in History, so they keep their place there and don't climb in address suggestions."
++    }
++  ]
++}
+-- 
+2.43.0
+
