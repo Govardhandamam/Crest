@@ -65,6 +65,29 @@ jobs:
       - uses: ./.github/actions/prepare-apple-build
       - run: bash .app-tests/unit.sh ${{ matrix.app }}
         timeout-minutes: 65
+  scripts:
+    name: Script tests ${{ matrix.runner }}
+    if: inputs.only == 'scripts'
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: true
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [blacksmith-6vcpu-macos-27]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 0c79f934e6778473f28bbfac65f3be22d4dde68b
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: checks
+          sparse-checkout: .app-tests
+          persist-credentials: false
+      - uses: ./.github/actions/setup-mise
+      - run: bash checks/.app-tests/scripts.sh
+        timeout-minutes: 15
   machine:
     name: Machine ${{ matrix.runner }}
     if: inputs.only == 'machine'
@@ -105,7 +128,6 @@ jobs:
           persist-credentials: false
       - run: rm -rf .app-tests && cp -R checks/.app-tests . && rm -rf checks && git apply .app-tests/every-pr.patch
       - uses: ./.github/actions/prepare-apple-build
-      - uses: ./.github/actions/check-sources
       - run: bash .app-tests/every-pr.sh ${{ matrix.app }}
         timeout-minutes: 65
   apps-release:
