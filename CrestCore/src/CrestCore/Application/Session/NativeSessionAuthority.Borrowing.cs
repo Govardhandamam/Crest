@@ -9,6 +9,10 @@ public sealed partial class NativeSessionAuthority {
     private readonly NativeSessionAuthority? borrowedSource;
     private readonly Guid borrowedSpace, borrowedProfile;
     private bool released;
+    /// The tabs a move brought here from the Space's owner, which go to its
+    /// archive when this workspace closes. Always empty in a session that
+    /// borrows nothing.
+    private readonly HashSet<Guid> visitingTabs = [];
 
     /// The session takes no edits: its workspace closed.
     internal bool IsReleased {
@@ -148,6 +152,60 @@ public sealed partial class NativeSessionAuthority {
     /// up to date as soon as its owner changes. The caller holds the gate.
     private bool TakesEdits() => !released && replacement is null
         && (borrowedSource is not { } source || Lent(source) is { } original && ShowsCurrent(original, session));
+
+    /// Archives in the owner's Space the tabs that came from it and never went
+    /// back, as this workspace is about to close: each open one as closed at
+    /// `now`, and each the person already closed here as it was archived.
+    /// Tabs first opened here go with the workspace, as does everything once
+    /// the owner no longer lends its Space. Archiving a tab again changes
+    /// nothing.
+    internal void ReturnVisitingTabs(DateTimeOffset now) {
+        if (borrowedSource is not { } owner) return;
+        List<ArchivedTabState> returning;
+        lock (Gate) {
+            if (released || visitingTabs.Count == 0) return;
+            var at = StoredSessionCodec.Stamp(now);
+            var local = session.Spaces.Single();
+            returning = [.. local.ArchivedTabs.Concat(local.Tabs.Where(tab => !tab.IsStartPage)
+                .Select(tab => new ArchivedTabState(tab, at, ArchiveReason.Closed)))
+                .Where(archived => visitingTabs.Contains(archived.Tab.Id))
+                .Select(archived => archived with { Tab = Unplaced(archived.Tab) })];
+        }
+        if (returning.Count > 0) owner.Archive(returning, borrowedSpace, borrowedProfile);
+    }
+
+    /// Adds `returning`, tabs a workspace that borrows the Space `spaceId`
+    /// names held, to that Space's archive, saved behind and staged soon. A
+    /// Space that is gone, uses another profile or is being deleted takes none.
+    private void Archive(IReadOnlyList<ArchivedTabState> returning, Guid spaceId, Guid profileId) {
+        SessionState previous, next;
+        lock (Gate) {
+            if (!TakesEdits() || session.PendingDeletion(spaceId) is not null
+                || session.Space(spaceId) is not { } space || space.ProfileId != profileId) return;
+            var held = session.Spaces.SelectMany(kept => kept.Tabs.Select(tab => tab.Id)
+                .Concat(kept.ArchivedTabs.Select(archived => archived.Tab.Id))).ToHashSet();
+            ArchivedTabState[] added = [.. returning.Where(archived => !held.Contains(archived.Tab.Id))];
+            if (added.Length == 0) return;
+            next = Finished(session, session.Replacing(space with { ArchivedTabs = [.. space.ArchivedTabs, .. added] }));
+            previous = Accept(next, Durability.WriteBehind);
+        }
+        Published(previous, next, followUp: null, SessionTabEvents.None);
+        QueueStage(previous, next, SyncStaging.Creation);
+    }
+
+    /// `tab` as an open tab in no folder or split, since those stay behind in
+    /// the workspace it leaves.
+    private static TabState Unplaced(TabState tab) =>
+        tab.SavedAt(null) with { Placement = TabPlacement.Current, FolderId = null, SplitGroupId = null };
+
+    /// Notes that `tabId` came here from `leaving`, when that is the owner or
+    /// the tab came from the owner before.
+    private void Welcome(Guid tabId, NativeSessionAuthority leaving) {
+        lock (Gate) {
+            var visited = leaving.visitingTabs.Remove(tabId);
+            if (ReferenceEquals(borrowedSource, leaving) || visited && borrowedSource is not null) visitingTabs.Add(tabId);
+        }
+    }
 
     /// Takes no more edits. The core then drops the workspace's pages and
     /// windows and publishes that it closed.

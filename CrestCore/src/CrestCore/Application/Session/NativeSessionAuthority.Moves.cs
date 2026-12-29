@@ -48,6 +48,7 @@ public sealed partial class NativeSessionAuthority {
             }
         }
         CommitAcross(leaving, arriving);
+        receiving.Welcome(intent.TabId, leaving: this);
     }
 
     /// The states that take the tab out of this workspace and into
