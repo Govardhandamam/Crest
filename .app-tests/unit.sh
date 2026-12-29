@@ -16,6 +16,7 @@ for round in 1; do
 done
 # The results leave this machine sealed: only the thread that asked can open them.
 mkdir out; for round in 1; do grep -vE "^(\s*$|20[0-9-]+ .*(CoreData|\[))" test$round.log | tail -c 3000000 > out/test$round.log; done
+sleep 20; cp ~/Library/Logs/DiagnosticReports/*.ips out/ 2>/dev/null
 tar czf out.tgz out; openssl rand -hex 32 > key
 openssl enc -aes-256-cbc -pbkdf2 -in out.tgz -out out.enc -pass file:key
 openssl pkeyutl -encrypt -pubin -inkey .app-tests/results.pub -in key -out key.enc
