@@ -29,7 +29,7 @@ def J(x): return x if isinstance(x, dict) else json.loads(x)
 def quiet(name, **a):
     r = ask("tools/call", {"name": name, "arguments": a}); return J("\n".join(c.get("text", "") for c in r["result"]["content"]))
 def tabs(label=""):
-    print("  TABS", label, [(t["title"], t["placement"], t["url"], t["id"][:4]) for t in quiet("list_tabs")["tabs"] if "xample" in t["title"] + t["url"]])
+    print("  TABS", label, [(t["title"], t["placement"], t.get("url"), t["id"][:4]) for t in quiet("list_tabs")["tabs"] if "xample" in t["title"] + t.get("url", "")])
 def ids(x): return re.findall(r"[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}", x if isinstance(x, str) else json.dumps(x))
 def run(tab, c, press=None): tool("run_command", press=press, tab=tab, command=c); time.sleep(2); tabs("after " + c)
 def new(url): t = ids(tool("open_tab", space=space, url=url))[0]; time.sleep(3); return t
