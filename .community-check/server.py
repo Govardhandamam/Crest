@@ -1,5 +1,5 @@
 # Two plain pages: /red links to /green, in flat colors a recording can tell apart.
-import socketserver
+import socketserver, time
 class H(socketserver.StreamRequestHandler):
     def handle(self):
         path = self.rfile.readline().split()[1].decode()
@@ -7,7 +7,15 @@ class H(socketserver.StreamRequestHandler):
         while line := self.rfile.readline().strip().decode():
             if line.lower().startswith("cookie:"): cookie = line[7:].strip()
         if path in ("/signin", "/who", "/popup"): return self.account(path, cookie)
-        name = path.strip("/") or "red"; color = {"red": "#c62828", "green": "#2e7d32", "white": "#ffffff", "blue": "#1565c0"}.get(name, "#777")
+        if path == "/slow": time.sleep(5)
+        if path == "/links":
+            body = b"<!doctype html><title>links</title><style>body{background:#c62828;font:30px sans-serif;margin:90px}a{color:#fff}</style><p><a href='/slow'>slow link</a><p><a href='/form'>form link</a><p><a href='/green'>peek link</a>"
+            return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+        if path == "/form":
+            print("ASK /form", flush=True)
+            body = b"<!doctype html><title>form</title><style>body{background:#2e7d32;font:30px sans-serif;margin:90px}input{font-size:30px}</style><input aria-label=box oninput='document.title=\"typed \"+value'>"
+            return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+        name = path.strip("/") or "red"; color = {"red": "#c62828", "green": "#2e7d32", "white": "#ffffff", "blue": "#1565c0", "slow": "#2e7d32"}.get(name, "#777")
         body = f"<!doctype html><title>{name}</title><style>body{{background:{color};color:#fff;font:30px sans-serif;margin:90px}}a{{color:#fff}}</style><h1>{name} page</h1><p><a href='/green'>peek link</a>".encode()
         self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
     def account(self, path, cookie):
