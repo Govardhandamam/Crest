@@ -1,6 +1,6 @@
 """A made-up site on port 8124 that /tmp/menu/site turns on and off. Prints what it was asked for."""
 import http.server, os, socketserver, sys, threading, time
-form = "<form method=post action=/posted><input name=words value='made up words' size=16><br><button style='font:inherit;padding:30px'>Send it</button></form>"
+form = "<form method=post action=/posted><input name=words value='made up words' size=16><br><button style='font:inherit;position:fixed;inset:45% 0 0 0;width:100%'>Send it</button></form>"
 def say(*a): print("SITE", *a, flush=True)
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self): self.answer("GET")
