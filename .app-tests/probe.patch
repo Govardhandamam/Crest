@@ -1,5 +1,41 @@
+diff --git a/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKNavigationDelegate.swift b/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKNavigationDelegate.swift
+index c9bf0f6..cc281ce 100644
+--- a/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKNavigationDelegate.swift
++++ b/CrestMobile/Infrastructure/WebKit/MobileBrowserPage+WKNavigationDelegate.swift
+@@ -133,6 +133,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
+         decidePolicyFor navigationResponse: WKNavigationResponse,
+         decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void
+     ) {
++        print("PROBE app response asked \(Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))")
+         if navigationResponse.isForMainFrame {
+             webKitPage.engine.noteRestoredResponse(navigationResponse.response)
+         }
+@@ -163,6 +164,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
+         navigationResponse: WKNavigationResponse,
+         didBecome download: WKDownload
+     ) {
++        print("PROBE app didBecome \(Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))")
+         let feedbackSource = downloadFeedbackSource(
+             for: download.originalRequest?.url
+                 ?? navigationResponse.response.url,
+@@ -212,6 +214,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
+     }
+ 
+     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
++        print("PROBE app content process ended \(Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))")
+         webKitPage.engine.clearHistoryTraversal()
+         webKitPage.engine.cancelPendingRestoreReload()
+         faviconSession.invalidate()
+@@ -241,6 +244,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
+         didFailProvisionalNavigation navigation: WKNavigation?,
+         withError error: any Error
+     ) {
++        print("PROBE app failed \(error as NSError) \(Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))")
+         webKitPage.engine.cancelPendingRestoreReload()
+         let isCurrent = isCurrentNavigation(navigation)
+         httpAuthenticationSession.authenticationFailed()
 diff --git a/CrestMobileTests/MobileBrowserInteropTests.swift b/CrestMobileTests/MobileBrowserInteropTests.swift
-index 42085c8..ff70fb1 100644
+index 42085c8..f57d45c 100644
 --- a/CrestMobileTests/MobileBrowserInteropTests.swift
 +++ b/CrestMobileTests/MobileBrowserInteropTests.swift
 @@ -36,6 +36,7 @@ final class MobileBrowserInteropTests: XCTestCase {
@@ -10,13 +46,30 @@ index 42085c8..ff70fb1 100644
          pages.select()
          let page = try XCTUnwrap(pages.activePage)
          defer {
-@@ -82,13 +83,18 @@ final class MobileBrowserInteropTests: XCTestCase {
+@@ -82,13 +83,35 @@ final class MobileBrowserInteropTests: XCTestCase {
          XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
      }
  
 -    func testADownloadFromAnotherSiteFollowsThePagesAutomaticDownloadChoice() async throws {
 +    func testProbeAsItIs() async throws { try await probe(rejectsTLS: false) }
-+    func testProbeRejectingTLS() async throws { try await probe(rejectsTLS: true) }
++    /// The same two loads in a web view with none of Crest around it.
++    func testProbePlainWebView() async throws {
++        let server = try MobileDownloadHTTPServer(
++            payload: Data("x".utf8), filename: "plain.payload", pageHTML: "<!doctype html><title>Release</title>")
++        let port = try await server.start()
++        defer { server.stop() }
++        let profile = UUID()
++        let configuration = WKWebViewConfiguration()
++        configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: profile)
++        let webView = WKWebView(frame: .zero, configuration: configuration)
++        let delegate = PlainDelegate()
++        webView.navigationDelegate = delegate
++        webView.load(URLRequest(url: URL(string: "http://localhost:\(port)/page")!))
++        try await waitUntil(timeout: .seconds(5)) { delegate.finished }
++        delegate.begun = Date()
++        webView.load(URLRequest(url: URL(string: "http://127.0.0.1:\(port)/plain.payload")!))
++        try await waitUntil(timeout: .seconds(45)) { delegate.downloads > 0 }
++    }
 +
 +    private func probe(rejectsTLS: Bool) async throws {
 +        print("PROBE begin tls=\(rejectsTLS)")
@@ -30,7 +83,7 @@ index 42085c8..ff70fb1 100644
          let port = try await server.start()
          let pageURL = try XCTUnwrap(URL(string: "http://localhost:\(port)/page"))
          // The file comes from another site, as a release page's files come
-@@ -133,12 +139,23 @@ final class MobileBrowserInteropTests: XCTestCase {
+@@ -133,12 +156,23 @@ final class MobileBrowserInteropTests: XCTestCase {
          }
          // While this navigation becomes a download, the web view's URL is
          // already the file's; the page's site still owns the choice.
@@ -57,7 +110,7 @@ index 42085c8..ff70fb1 100644
              center.items.contains { $0.phase != .preparing }
          }
          XCTAssertEqual(center.items.first?.phase, .blockedAutomaticDownload)
-@@ -157,6 +174,8 @@ private enum MobileBrowserInteropTestError: Error {
+@@ -157,6 +191,8 @@ private enum MobileBrowserInteropTestError: Error {
  }
  
  private final class MobileDownloadHTTPServer: @unchecked Sendable {
@@ -66,7 +119,7 @@ index 42085c8..ff70fb1 100644
      private let listener: NWListener
      private let queue = DispatchQueue(label: "com.pauldavis.crest.tests.mobile-download")
      private let responseData: Data
-@@ -251,6 +270,11 @@ private final class MobileDownloadHTTPServer: @unchecked Sendable {
+@@ -251,6 +287,11 @@ private final class MobileDownloadHTTPServer: @unchecked Sendable {
                      connection?.cancel()
                      return
                  }
@@ -78,6 +131,34 @@ index 42085c8..ff70fb1 100644
                  let request = data.flatMap { String(data: $0, encoding: .utf8) }?.lowercased()
                  let response =
                      if let pageResponseData, request?.hasPrefix("get /page ") == true {
+@@ -271,3 +312,27 @@ private final class MobileDownloadHTTPServer: @unchecked Sendable {
+         connection.start(queue: queue)
+     }
+ }
++
++private final class PlainDelegate: NSObject, WKNavigationDelegate {
++    var finished = false
++    var downloads = 0
++    var begun = Date()
++    private var held: [WKDownload] = []
++    private func say(_ t: String) { print("PROBE plain \(String(format: "%.2f", Date().timeIntervalSince(begun))) \(t)") }
++    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) { finished = true; say("finished") }
++    func webView(
++        _ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
++        decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void
++    ) {
++        say("response asked")
++        decisionHandler(navigationResponse.canShowMIMEType ? .allow : .download)
++    }
++    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
++        say("didBecome")
++        held.append(download)
++        downloads += 1
++    }
++    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: any Error) {
++        say("failed \((error as NSError).domain) \((error as NSError).code)")
++    }
++}
 diff --git a/CrestMobileTests/MobileBrowserNavigationTests.swift b/CrestMobileTests/MobileBrowserNavigationTests.swift
 index dc7a009..45eff05 100644
 --- a/CrestMobileTests/MobileBrowserNavigationTests.swift
@@ -158,6 +239,26 @@ index 0000000..8beb10f
 +        selectTab(try XCTUnwrap(shownSpace?.tabs.models.first?.id))
 +    }
 +}
+diff --git a/CrestShared/Infrastructure/WebKit/Downloads/WebKitDownloads.swift b/CrestShared/Infrastructure/WebKit/Downloads/WebKitDownloads.swift
+index d045dc2..559cf33 100644
+--- a/CrestShared/Infrastructure/WebKit/Downloads/WebKitDownloads.swift
++++ b/CrestShared/Infrastructure/WebKit/Downloads/WebKitDownloads.swift
+@@ -102,6 +102,7 @@ final class WebKitDownloads: NSObject {
+     /// Runs a download `page`'s web view handed over. `isUserInitiated`
+     /// counts it as the person's own when WebKit does not know it is.
+     func start(_ download: WKDownload, from page: WebKitEnginePage, isUserInitiated: Bool) {
++        print("PROBE app start, known \(byDownload[ObjectIdentifier(download)] != nil) core \(binding.core != nil) spaces \(String(describing: binding.core?.state.pages[page.id]?.spaceID))")
+         guard byDownload[ObjectIdentifier(download)] == nil else { return }
+         let request = download.originalRequest
+         let transfer = Transfer(
+@@ -204,6 +205,7 @@ final class WebKitDownloads: NSObject {
+     fileprivate func destination(
+         for download: WKDownload, response: URLResponse, suggestedFilename: String
+     ) async -> URL? {
++        print("PROBE app destination asked")
+         guard let transfer = byDownload[ObjectIdentifier(download)] else { return nil }
+         guard await allowsAutomatically(transfer), transfer.download === download, !transfer.hasEnded else {
+             block(transfer, download)
 diff --git a/CrestTests/BrowserDurableTabCloseTests.swift b/CrestTests/BrowserDurableTabCloseTests.swift
 index 13df18a..1adaa2a 100644
 --- a/CrestTests/BrowserDurableTabCloseTests.swift
