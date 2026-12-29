@@ -1,6 +1,6 @@
 swiftc -O -o other "$here/other.swift" && swiftc -O -swift-version 5 -o hide "$here/hide.swift" || exit 1
 ./other Source 900 420 & src=$!; sleep 3
-probe() { mode=$1; b="$PWD/Probe-$mode.app"; mkdir -p "$b/Contents/MacOS"; cp hide "$b/Contents/MacOS/Probe"
+probe() { set -- "$1" "${2:-}"; mode=$1; b="$PWD/Probe-$mode.app"; mkdir -p "$b/Contents/MacOS"; cp hide "$b/Contents/MacOS/Probe"
   plutil -create xml1 "$b/Contents/Info.plist"; for kv in "CFBundleIdentifier check.probe.$mode" "CFBundleExecutable Probe" "CFBundlePackageType APPL" "CFBundleName Probe"; do plutil -insert ${kv% *} -string "${kv#* }" "$b/Contents/Info.plist"; done
   plutil -insert CFBundleURLTypes -json '[{"CFBundleURLName":"probe","CFBundleURLSchemes":["probehide"]}]' "$b/Contents/Info.plist"; codesign -s - -f "$b" 2>/dev/null
   echo "=== probe $mode $2"; open -n --stdout "$PWD/$mode$2.log" --stderr "$PWD/$mode$2.log" "$b" --args "$mode"; sleep 4; p=$(pgrep -f "$b/Contents/MacOS/" | head -1)
