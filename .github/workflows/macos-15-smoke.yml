@@ -44,13 +44,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [mac, ios]
-        version: [main, "0.14.0"]
         include:
-          - version: main
-            ref: 381cb82a7b8067ba6668234f6cd4d48ed00255c2
-          - version: "0.14.0"
-            ref: v0.14.0
+          - { app: mac, version: "3b9145c", ref: 3b9145cfa68b857459ef6116d1a46375568bc4b0 }
+          - { app: mac, version: "966ecd8", ref: 966ecd8429bcb50b3d47030fc624087f68136184 }
+          - { app: mac, version: "1f503e3", ref: 1f503e35fa4737807865719d1b98527765a7d579 }
+          - { app: mac, version: "fb66683", ref: fb6668310785a700889144433a5f07ad14a601de }
+          - { app: mac, version: "8698954", ref: 86989548b89e5e08e26a1a61bd1309b98267a2fe }
+          - { app: mac, version: "7391540", ref: 73915404283a7d404c011ec849eb2ca67a15fc47 }
+          - { app: mac, version: "47799da", ref: 47799da5fd651f8686b8b7848f9ef661961def65 }
+          - { app: ios, version: "1f503e3", ref: 1f503e35fa4737807865719d1b98527765a7d579 }
+          - { app: ios, version: "8698954", ref: 86989548b89e5e08e26a1a61bd1309b98267a2fe }
+          - { app: ios, version: "7391540", ref: 73915404283a7d404c011ec849eb2ca67a15fc47 }
+          - { app: ios, version: "47799da", ref: 47799da5fd651f8686b8b7848f9ef661961def65 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
