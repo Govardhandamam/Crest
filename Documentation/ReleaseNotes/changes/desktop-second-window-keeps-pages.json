@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "desktop-second-window-keeps-pages",
+      "category": "fixed",
+      "message": "Closing one of several windows keeps its tabs loaded in the windows that stay, with what you typed.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-closing-shows-asking-space",
+      "category": "fixed",
+      "message": "When a page asks before Crest closes, its window shows the page's Space.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
