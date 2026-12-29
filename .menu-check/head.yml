@@ -3,39 +3,25 @@ on:
   workflow_dispatch:
     inputs:
       build_run:
-        description: The run whose built apps to use, or empty to build them
+        description: The release tag to start from
         default: ""
       only:
-        description: mac, ios, both, unit or upgrade
+        description: unused
         default: both
 permissions:
   contents: read
-  actions: read
 jobs:
-  unit:
-    name: unit ${{ matrix.app }} ${{ matrix.version }}
-    if: inputs.only == 'unit'
-    runs-on: blacksmith-6vcpu-macos-27
+  update:
+    name: update from ${{ inputs.build_run }}
+    runs-on: blacksmith-6vcpu-macos-26
     continue-on-error: true
-    timeout-minutes: 80
-    strategy:
-      fail-fast: false
-      matrix:
-        app: [mac, ios]
-        version: [main, eight]
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 35284de489c8479f911deb18692eeface091019c
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: checks
-          sparse-checkout: .menu-check
-          persist-credentials: false
-      - run: rm -rf .menu-check && cp -R checks/.menu-check . && rm -rf checks
-      - if: matrix.version != 'main'
-        run: git apply .menu-check/${{ matrix.version }}.patch
-      - uses: ./.github/actions/prepare-apple-build
-      - run: bash .menu-check/unit.sh ${{ matrix.app }}
-        timeout-minutes: 55
+      - run: bash .menu-check/update.sh
+        timeout-minutes: 30
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.build_run }}
