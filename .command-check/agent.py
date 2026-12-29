@@ -25,24 +25,20 @@ print(json.dumps(ask("initialize", {"protocolVersion": "2025-06-18", "capabiliti
 send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 print("TOOLS", [t["name"] for t in ask("tools/list", {})["result"]["tools"]])
 spaces = tool("list_spaces", press="Allow")
-def tabs():
-    t = tool("list_tabs"); return t
+def J(x): return x if isinstance(x, dict) else json.loads(x)
+def quiet(name, **a):
+    r = ask("tools/call", {"name": name, "arguments": a}); return J("\n".join(c.get("text", "") for c in r["result"]["content"]))
+def tabs(label=""):
+    print("  TABS", label, [(t["title"], t["placement"], t["url"], t["id"][:4]) for t in quiet("list_tabs")["tabs"] if "xample" in t["title"] + t["url"]])
 def ids(x): return re.findall(r"[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}", x if isinstance(x, str) else json.dumps(x))
-space = ids(spaces)[0]; o = tool("open_tab", space=space, url="https://example.com/"); tab = ids(o)[0]; time.sleep(3)
-offered = tool("list_commands", tab=tab); print("OFFERED", json.dumps(offered)[:3400])
-names = [c["name"] for c in offered["commands"]] if isinstance(offered, dict) else re.findall(r'"name"\s*:\s*"(\w+)"', str(offered))
-print("NAMES", names)
-for c in names:
-    if re.match(r"(pin|toggle.*pin|duplicate|save|toggle.*sav)", c, re.I): tool("run_command", tab=tab, command=c); tabs()
-tool("run_command", tab=tab, command="printPage"); tool("run_command", tab=tab, command="nothing")
+def run(tab, c, press=None): tool("run_command", press=press, tab=tab, command=c); time.sleep(2); tabs("after " + c)
+def new(url): t = ids(tool("open_tab", space=space, url=url))[0]; time.sleep(3); return t
+space = ids(spaces)[0]; tab = new("https://example.com/"); tabs("start")
+offered = quiet("list_commands", tab=tab); print("OFFERED", [(c["name"], c["asksPerson"], c.get("unavailable")) for c in offered["commands"]])
+for c in ("toggleSelectedTabPinned", "toggleSelectedTabPinned", "toggleSelectedTabSaved", "toggleSelectedTabSaved", "duplicateTab"): run(tab, c)
 tool("navigate", tab=tab, url="https://example.org/"); time.sleep(3)
-for c in ("goBack", "goForward", "reload", "back", "forward", "reloadPage"):
-    if c in names: tool("run_command", tab=tab, command=c); time.sleep(2)
-tool("navigate", tab=tab, action="back"); time.sleep(2); tool("navigate", tab=tab, action="reload"); tabs()
-asks = [c["name"] for c in offered["commands"] if c["asksPerson"] and not c.get("unavailable")] if isinstance(offered, dict) else []
-print("ASKS", asks)
-site = [c for c in asks if "Clear" in c or "clear" in c]
-if site: tool("run_command", press="Don’t Allow", tab=tab, command=site[0]); tool("run_command", press="Allow", tab=tab, command=site[0])
-for c in names:
-    if re.search(r"archive", c, re.I) and "Library" not in c: tool("run_command", press="Allow", tab=tab, command=c); break
-tabs()
+for c in ("back", "forward", "reloadPage", "reloadFromOrigin", "stopLoading"): run(tab, c)
+run(tab, "clearSiteCookies", "Don’t Allow"); run(tab, "clearSiteCookies", "Allow"); run(tab, "clearSiteCache", "Allow")
+run(tab, "archiveTab")
+two = new("https://example.net/"); run(two, "newWindow", "Allow"); run(two, "newQuickWindow", "Don’t Allow"); run(two, "newPrivateWindow", "Allow")
+run(two, "clearUnpinnedTabs", "Allow"); run(two, "clearAllTabs", "Allow")
