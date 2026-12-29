@@ -43,6 +43,14 @@ final class MenuCheck: XCTestCase {
             case "at":
                 let c = arg.split(separator: ",").map { Double($0)! }
                 app.coordinate(withNormalizedOffset: .init(dx: c[0], dy: c[1])).tap(); sleep(2)
+            case "key":
+                var c = arg.split(separator: "+").map(String.init)
+                let k = c.removeLast()
+                var f: XCUIElement.KeyModifierFlags = []
+                for m in c { f.insert(m == "cmd" ? .command : m == "shift" ? .shift : m == "opt" ? .option : .control) }
+                let named: [String: XCUIKeyboardKey] = ["tab": .tab, "esc": .escape, "return": .return]
+                if let n = named[k] { app.typeKey(n, modifierFlags: f) } else { app.typeKey(k, modifierFlags: f) }
+                sleep(3)
             case "home": XCUIDevice.shared.press(.home); sleep(4)
             case "end": app.terminate(); sleep(1)
             case "relaunch": app.launch(); sleep(8)
