@@ -8,12 +8,72 @@ on:
       commit: { description: "The full SHA to build", required: true }
       steps: { description: "Which steps file to run", required: true }
       build_run: { description: "The run whose built app to use, or empty to build it", default: "" }
+      kind: { description: "mac, ios or tests", default: "mac" }
 permissions:
   contents: read
   actions: read
 jobs:
+  apple:
+    if: inputs.kind != 'mac' && inputs.build_run == ''
+    runs-on: blacksmith-6vcpu-macos-27
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - run: printf 'MISE_TRUSTED_CONFIG_PATHS=%s\nMISE_LOCKED=1\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.1
+          cache: false
+      - run: git rev-parse HEAD && mise run bootstrap
+      - name: Build the iPhone and iPad app
+        if: inputs.kind == 'ios'
+        shell: bash
+        run: |
+          set -eo pipefail
+          xcodebuild build -project Crest.xcodeproj -scheme CrestMobile -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CREST_TEST_FIXTURES' > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+          app="$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' | head -1)"; echo "$app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/CrestMobile.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.kind == 'ios'
+        with: { name: "ios-${{ inputs.name }}", path: "${{ runner.temp }}/CrestMobile.zip", retention-days: 3 }
+      - name: Run the tests
+        if: inputs.kind == 'tests'
+        shell: bash
+        run: |
+          set -o pipefail
+          run() { xcodebuild test -project Crest.xcodeproj -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO "$@" > test.log 2>&1; code=$?; grep -E "error:|Executed|TEST (SUCC|FAIL)|failed \(" test.log | sort -u | tail -40; [ $code = 0 ] || tail -15 test.log; return $code; }
+          run -scheme Crest -destination 'platform=macOS,arch=arm64' $STEPS; mac=$?
+          phone="$(xcrun simctl list devices available | grep -E '^ +iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')"; echo "iPhone $phone"
+          run -scheme CrestMobile -destination "platform=iOS Simulator,id=$phone" -only-testing:CrestMobileTests; phone=$?
+          echo "mac $mac phone $phone"; [ $mac = 0 ] && [ $phone = 0 ]
+        env: { STEPS: "${{ inputs.steps }}" }
+  touch:
+    needs: apple
+    if: ${{ !cancelled() && inputs.kind == 'ios' && (needs.apple.result == 'success' || inputs.build_run != '') }}
+    runs-on: blacksmith-6vcpu-macos-26
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ inputs.name }}
+      STEPS: ${{ inputs.steps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: "ios-${{ inputs.name }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
+      - run: bash .community-check/look-ios.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "pictures-${{ inputs.name }}", path: "${{ runner.temp }}/out", retention-days: 7 }
   build:
-    if: inputs.build_run == ''
+    if: inputs.kind == 'mac' && inputs.build_run == ''
     runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 60
     permissions:
@@ -50,7 +110,7 @@ jobs:
         with: { name: "mac-${{ inputs.name }}", path: "${{ runner.temp }}/CrestChromium.zip", retention-days: 3 }
   look:
     needs: build
-    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.build_run != '') }}
+    if: ${{ !cancelled() && inputs.kind == 'mac' && (needs.build.result == 'success' || inputs.build_run != '') }}
     runs-on: blacksmith-6vcpu-macos-26
     timeout-minutes: 30
     env:
