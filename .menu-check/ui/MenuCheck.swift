@@ -21,6 +21,11 @@ final class MenuCheck: XCTestCase {
                 app.launchEnvironment = ["CREST_ISOLATED_SESSION": "1", "CREST_USE_IN_MEMORY_CREDENTIALS": "1"]
                 for key in arg.split(separator: ",") { app.launchEnvironment[String(key)] = "1" }
                 app.launch(); sleep(8)
+            case "installed":
+                // As the installed app starts, on a simulator made for this run.
+                app.launchEnvironment = ["CREST_USE_IN_MEMORY_CREDENTIALS": "1"]
+                app.launchArguments = ["-crest.onboarding.completed", "YES"]
+                app.launch(); sleep(10)
             case "tap":
                 let e = find(arg)
                 guard e.waitForExistence(timeout: 5) else { say("MISSING \(arg)"); continue }

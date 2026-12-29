@@ -15,6 +15,6 @@ click "Page b1"; sleep 2; next; rclick "Page b2"; row "Unload Tab"; sleep 3; sho
 start links; ./ax "$pid" state >/dev/null; at=$(./ax "$pid" find "Next page" | head -1); ./pointer right $at; sleep 2; menu link; shot link-menu; row "Open Link in Split View"; sleep 4; shows split; shot split
 start closing; key 'keystroke "w" using command down'; sleep 3; shows closed; key 'keystroke "t" using {command down, shift down}'; sleep 4; shows reopened; click "Page a3"; sleep 3; key 'keystroke "w" using command down'; sleep 3; key 'keystroke "t" using {command down, shift down}'; sleep 4; shows a-reopened; back; shows a-reopened-back
 start quit; click "Page a3"; sleep 2; key 'keystroke "q" using command down'; gone; KEEP=1 launch quit; shows relaunched; shot relaunched; click "Page a3"; sleep 4; shows a; back; shows a-back
-start killed; click "Page a3"; sleep 2; next; sleep 2; kill -9 "$pid"; gone; KEEP=1 launch killed; shows relaunched; click "Page a4"; sleep 4; shows a; back; shows a-back
+start killed; click "Page a3"; sleep 2; next; sleep 2; kill -9 "$pid"; gone; KEEP=1 launch killed; shot killed; shows relaunched; click "Page a4"; sleep 4; shows a; back; shows a-back
 ;;
 esac

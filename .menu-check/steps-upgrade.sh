@@ -11,7 +11,7 @@ quit() { key 'keystroke "q" using command down'; gone; }
 for end in quit kill; do
 use before; start "up$end"; click "Page a3"; sleep 3; files "old app open"; quit; files "old app quit"
 use after; KEEP=1 launch "up$end"; shows first-new; files "new app, first launch"; shot "$end-first"
-[ $end = kill ] && { kill -9 "$pid"; gone; KEEP=1 launch "up$end"; shows second-new; }
+[ $end = kill ] && { kill -9 "$pid"; gone; KEEP=1 launch "up$end"; shot "$end-second"; shows second-new; }
 click "Page a3"; sleep 4; shows a; back; shows a-back; back; shows a-back-2; shot "$end-back"
 click "Page c1"; sleep 3; shows c; quit; KEEP=1 launch "up$end"; shows again; click "Page a1"; sleep 3; shows a-again; key 'keystroke "]" using command down'; sleep 3; shows a-forward
 quit; files "new app quit"
