@@ -310,10 +310,10 @@ index d6f9dd784..e42f418d4 100644
      }
  
 diff --git a/CrestMac/Features/Layout/Models/BrowserLayoutPlan.swift b/CrestMac/Features/Layout/Models/BrowserLayoutPlan.swift
-index 4c03758ed..bac7ffefd 100644
+index 4c03758ed..26e03e226 100644
 --- a/CrestMac/Features/Layout/Models/BrowserLayoutPlan.swift
 +++ b/CrestMac/Features/Layout/Models/BrowserLayoutPlan.swift
-@@ -262,8 +262,9 @@ struct BrowserLayoutPlan {
+@@ -262,8 +262,11 @@ struct BrowserLayoutPlan {
  
      /// What the bars and the side across from the sidebar take from the
      /// page. A bar that hides until pointed at takes none of it, and takes
@@ -321,11 +321,13 @@ index 4c03758ed..bac7ffefd 100644
 -    @MainActor func stageInsets(isRevealed: (LayoutEdge) -> Bool) -> BrowserShellStageInsets {
 +    /// presses only along the edge until it shows, as `isRevealed` says. One
 +    /// that shows below the system's title bar stands `clearance` from its edge.
-+    @MainActor func stageInsets(isRevealed: (LayoutEdge) -> Bool, clearance: (LayoutEdge) -> CGFloat) -> BrowserShellStageInsets {
++    @MainActor func stageInsets(
++        isRevealed: (LayoutEdge) -> Bool, clearance: (LayoutEdge) -> CGFloat
++    ) -> BrowserShellStageInsets {
          let secondaryHides = secondary?.hides ?? false
          let showsSecondary = secondary.map { isRevealed($0.region.edge) } ?? false
          return BrowserShellStageInsets(
-@@ -272,7 +273,7 @@ struct BrowserLayoutPlan {
+@@ -272,7 +275,7 @@ struct BrowserLayoutPlan {
              secondaryWidth: secondaryWidth,
              secondaryFloats: secondaryHides,
              secondaryReach: secondaryHides && !showsSecondary ? Self.revealStrip : nil,
@@ -334,10 +336,12 @@ index 4c03758ed..bac7ffefd 100644
              bottomReach: bottom.map { $0.reach(revealed: isRevealed($0.region.edge)) } ?? 0,
              pageFloor: pageFloor,
              reach: stageReach,
-@@ -280,6 +281,13 @@ struct BrowserLayoutPlan {
+@@ -280,6 +283,15 @@ struct BrowserLayoutPlan {
              topLeadDepth: Self.barHeight(rows: 1))
      }
  
++    /// How far presses reach `bar`, with the room the system covers over it
++    /// while it shows.
 +    private func reach(
 +        of bar: Bar, isRevealed: (LayoutEdge) -> Bool, clearance: (LayoutEdge) -> CGFloat
 +    ) -> CGFloat {
