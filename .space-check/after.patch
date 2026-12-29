@@ -1,0 +1,1042 @@
+diff --git a/CrestCore/src/CrestCore/Contracts/Design/DesignLayout.cs b/CrestCore/src/CrestCore/Contracts/Design/DesignLayout.cs
+index aeb53d22c..65fdded7e 100644
+--- a/CrestCore/src/CrestCore/Contracts/Design/DesignLayout.cs
++++ b/CrestCore/src/CrestCore/Contracts/Design/DesignLayout.cs
+@@ -333,6 +333,9 @@ public sealed class DesignLayout {
+     /// Corner radius of the box around one key of a shortcut.
+     public static readonly DesignLayout KeyCapRadius = new(name: "keyCapRadius", points: 5);
+ 
++    /// The most the Space switcher fades at an end that Spaces lie hidden past.
++    public static readonly DesignLayout SpaceSwitcherFade = new(name: "spaceSwitcherFade", points: 24);
++
+     /// Every layout token, in wire tag order.
+     public static IReadOnlyList<DesignLayout> All { get; } = [
+         Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight, TabPreviewWidth, SiteControlsWidth, MenuRowHeight,
+@@ -353,7 +356,7 @@ public sealed class DesignLayout {
+         SidebarWidgetPlayback, SidebarWidgetControl, SidebarWidgetPeek, SidebarWidgetDot, SidebarWidgetDragThreshold,
+         SidePanelWidth, SidePanelMinimum, SidePanelMaximum, SidePanelHeader, SiteControlsToggleHeight,
+         SiteControlsToggleSymbol, SiteControlsIcon, PointerHitTarget, TouchHitTarget, GlassIconButton,
+-        KeyCapSize, CompactKeyCapSize, KeyCapRadius
++        KeyCapSize, CompactKeyCapSize, KeyCapRadius, SpaceSwitcherFade
+     ];
+ 
+     #endregion
+diff --git a/CrestCore/src/CrestCore/Contracts/Session/Sidebar/SpacePickerLabel.cs b/CrestCore/src/CrestCore/Contracts/Session/Sidebar/SpacePickerLabel.cs
+index c93c22c67..1321ee85b 100644
+--- a/CrestCore/src/CrestCore/Contracts/Session/Sidebar/SpacePickerLabel.cs
++++ b/CrestCore/src/CrestCore/Contracts/Session/Sidebar/SpacePickerLabel.cs
+@@ -23,15 +23,9 @@ public sealed class SpacePickerLabel {
+     /// The segment's hint, as BrowserSpacePickerSegment speaks it.
+     public static readonly SpacePickerLabel SelectHint = new(name: "selectHint", text: "Select this Space, or drop a tab to move it here");
+ 
+-    /// The overflow button that scrolls toward the next hidden Space.
+-    public static readonly SpacePickerLabel ShowNextSpaces = new(name: "showNextSpaces", text: "Show Next Spaces");
+-
+-    /// The overflow button that scrolls toward the previous hidden Space.
+-    public static readonly SpacePickerLabel ShowPreviousSpaces = new(name: "showPreviousSpaces", text: "Show Previous Spaces");
+-
+     /// Every label, in the order their wire tags count.
+     public static IReadOnlyList<SpacePickerLabel> All { get; } = [
+-        Space, OpenSpace, PrivateSpace, SelectedOpenSpace, SelectedPrivateSpace, SelectHint, ShowNextSpaces, ShowPreviousSpaces
++        Space, OpenSpace, PrivateSpace, SelectedOpenSpace, SelectedPrivateSpace, SelectHint
+     ];
+ 
+     #endregion
+diff --git a/CrestDesktop/ui/app/src/spaces/SpacePickerOverflow.ts b/CrestDesktop/ui/app/src/spaces/SpacePickerOverflow.ts
+deleted file mode 100644
+index 46db3a547..000000000
+--- a/CrestDesktop/ui/app/src/spaces/SpacePickerOverflow.ts
++++ /dev/null
+@@ -1,68 +0,0 @@
+-import { AdjacentDirection, SpacePickerLabel } from "@crest/contracts";
+-
+-import type { PickerEdges } from "./SpacePickerTrack";
+-
+-/** The two ways to reveal a Space just outside the picker's scroll lane. */
+-export class SpacePickerOverflow {
+-    // #region Static Variables
+-
+-    /** Scrolls to the Space beyond the leading edge. */
+-    public static readonly previous = new SpacePickerOverflow(
+-        AdjacentDirection.previous,
+-        SpacePickerLabel.showPreviousSpaces,
+-        "chevron.backward",
+-    );
+-
+-    /** Scrolls to the Space beyond the trailing edge. */
+-    public static readonly next = new SpacePickerOverflow(
+-        AdjacentDirection.next,
+-        SpacePickerLabel.showNextSpaces,
+-        "chevron.forward",
+-    );
+-
+-    /** The overflow controls in the order they occur in the lane. */
+-    public static readonly all = [SpacePickerOverflow.previous, SpacePickerOverflow.next] as const;
+-
+-    // #endregion
+-
+-    // #region Variables
+-
+-    /** The control's accessible title. */
+-    public readonly label: SpacePickerLabel;
+-
+-    /** The direction glyph drawn in its button. */
+-    public readonly symbol: string;
+-
+-    private readonly direction: AdjacentDirection;
+-
+-    // #endregion
+-
+-    // #region Constructors
+-
+-    private constructor(direction: AdjacentDirection, label: SpacePickerLabel, symbol: string) {
+-        this.direction = direction;
+-        this.label = label;
+-        this.symbol = symbol;
+-    }
+-
+-    // #endregion
+-
+-    // #region Actions - Revealing
+-
+-    /** Locates an overflow direction by the core's name for the direction. */
+-    public static named(name: string): SpacePickerOverflow | undefined {
+-        return SpacePickerOverflow.all.find((edge) => edge.direction.name === name);
+-    }
+-
+-    /** The segment this button can reveal, if any. */
+-    public target(edges: PickerEdges): number | null {
+-        return this.direction.step > 0 ? edges.next : edges.previous;
+-    }
+-
+-    /** The scroll position at which the segment first fits the lane. */
+-    public goal(start: number, segmentWidth: number, laneWidth: number): number {
+-        return this.direction.step > 0 ? start : start + segmentWidth - laneWidth;
+-    }
+-
+-    // #endregion
+-}
+diff --git a/CrestDesktop/ui/app/src/spaces/SpacePickerReordering.svelte.ts b/CrestDesktop/ui/app/src/spaces/SpacePickerReordering.svelte.ts
+index 223e39c7c..f994f3531 100644
+--- a/CrestDesktop/ui/app/src/spaces/SpacePickerReordering.svelte.ts
++++ b/CrestDesktop/ui/app/src/spaces/SpacePickerReordering.svelte.ts
+@@ -23,7 +23,6 @@ export interface SpacePickerReorderingHost {
+     readonly pager: SpacePager;
+     reorder(spaceIds: readonly string[]): void;
+     scrolled(lane: HTMLElement): void;
+-    cancelReveal(): void;
+ }
+ 
+ interface SegmentBox {
+@@ -254,7 +253,6 @@ export class SpacePickerReordering {
+                 lifted = true;
+                 releaseHold = PointerHold.shared.take();
+                 this.host.pager.setLocked(true);
+-                this.host.cancelReveal();
+                 boxes = this.measureSegments();
+                 if (this.host.overflows) scrollFrame = requestAnimationFrame(stepAutoscroll);
+             }
+diff --git a/CrestDesktop/ui/app/src/spaces/SpacePickerTrack.ts b/CrestDesktop/ui/app/src/spaces/SpacePickerTrack.ts
+index b2347ebd6..fa3b1a427 100644
+--- a/CrestDesktop/ui/app/src/spaces/SpacePickerTrack.ts
++++ b/CrestDesktop/ui/app/src/spaces/SpacePickerTrack.ts
+@@ -1,3 +1,5 @@
++import { DesignLayout } from "@crest/contracts";
++
+ import type { SpacePager } from "./SpacePager";
+ import type { SpacePickerMetrics } from "./SpacePickerMetrics";
+ 
+@@ -11,10 +13,10 @@ export interface PickerFrame {
+     readonly height: number;
+ }
+ 
+-/** The first Space concealed by the lane in each direction. */
++/** How far the lane fades at each end: as much as lies hidden past it, up to the whole fade. */
+ export interface PickerEdges {
+-    readonly previous: number | null;
+-    readonly next: number | null;
++    readonly previous: number;
++    readonly next: number;
+ }
+ 
+ // #endregion
+@@ -89,21 +91,12 @@ export class SpacePickerTrack {
+ 
+     // #region Actions - Overflow
+ 
+-    /** Reads the hidden Spaces on the edges of the viewport. */
++    /** Reads how far each end of the lane fades where it has scrolled to. */
+     public overflowEdges(lane: HTMLElement): PickerEdges {
+         const left = lane.scrollLeft;
+-        const right = left + lane.clientWidth;
+-        return {
+-            previous: left > 0.5 ? this.indexAt(left) : null,
+-            next: right < lane.scrollWidth - 0.5 ? this.indexAt(right) : null,
+-        };
+-    }
+-
+-    private indexAt(x: number): number {
+-        return Math.min(
+-            this.count - 1,
+-            Math.max(0, Math.floor((x - this.offset - this.metrics.trackPadding) / this.metrics.segmentWidth)),
+-        );
++        const hidden = lane.scrollWidth - lane.clientWidth - left;
++        const fade = DesignLayout.spaceSwitcherFade.points;
++        return { previous: Math.min(fade, Math.max(0, left)), next: Math.min(fade, Math.max(0, hidden)) };
+     }
+ 
+     // #endregion
+diff --git a/CrestDesktop/ui/app/src/spaces/SpaceSwitcher.svelte b/CrestDesktop/ui/app/src/spaces/SpaceSwitcher.svelte
+index 50f209576..23b7cacbc 100644
+--- a/CrestDesktop/ui/app/src/spaces/SpaceSwitcher.svelte
++++ b/CrestDesktop/ui/app/src/spaces/SpaceSwitcher.svelte
+@@ -4,10 +4,8 @@
+     import { Presence } from "../animation/Presence";
+     import { CommandTooltip } from "../keys/CommandTooltip.svelte";
+     import { RovingFocus } from "../shell/RovingFocus";
+-    import SymbolIcon from "../SymbolIcon.svelte";
+     import { SpaceSymbolArtwork } from "./SpaceIdentity";
+     import { SpacePager } from "./SpacePager";
+-    import { SpacePickerOverflow } from "./SpacePickerOverflow";
+     import { SpaceSwitcherModel, type SpaceSwitcherProps } from "./SpaceSwitcherModel.svelte";
+ 
+     const props: SpaceSwitcherProps = $props();
+@@ -21,21 +19,6 @@
+     );
+ </script>
+ 
+-{#snippet overflowButton(direction: SpacePickerOverflow)}
+-    {@const title = direction.label.text}
+-    <button
+-        class="space-picker-overflow"
+-        style:width="{SpaceSwitcherModel.overflowButtonWidth}px"
+-        style:height="{model.style.height}px"
+-        disabled={!model.canReveal(direction)}
+-        aria-label={title}
+-        onclick={() => model.reveal(direction)}
+-        {@attach CommandTooltip.of(() => ({ title }))}
+-    >
+-        <SymbolIcon name={direction.symbol} size={11} strokeWidth={2.5} />
+-    </button>
+-{/snippet}
+-
+ <div bind:this={model.strip} class="space-strip" role="group" aria-label={SidebarLabel.spaces.text}>
+     <div class="space-strip-utilities">
+         {@render props.leading?.()}
+@@ -43,16 +26,16 @@
+         {@render props.trailing?.()}
+     </div>
+     <div class="space-picker" style:width="{model.viewport}px">
+-        {#if model.overflows}
+-            {@render overflowButton(SpacePickerOverflow.previous)}
+-        {/if}
+         <div
+             bind:this={model.lane}
+             class={["space-picker-lane", model.overflows && "overflows", model.reordering.isDragging && "reordering"]}
+-            style:width="{model.laneWidth}px"
++            style:width="{model.viewport}px"
++            style:--lane-fade-start="{model.fadeStart}px"
++            style:--lane-fade-end="{model.fadeEnd}px"
+             style:height="{model.style.height}px"
+             style:border-radius="{model.style.wellRadius}px"
+             onscroll={(event) => model.scrolled(event.currentTarget)}
++            {@attach model.wheel()}
+         >
+             <div
+                 role="tablist"
+@@ -162,8 +145,5 @@
+                 {/each}
+             </div>
+         </div>
+-        {#if model.overflows}
+-            {@render overflowButton(SpacePickerOverflow.next)}
+-        {/if}
+     </div>
+ </div>
+diff --git a/CrestDesktop/ui/app/src/spaces/SpaceSwitcherModel.svelte.ts b/CrestDesktop/ui/app/src/spaces/SpaceSwitcherModel.svelte.ts
+index 670687185..053882c80 100644
+--- a/CrestDesktop/ui/app/src/spaces/SpaceSwitcherModel.svelte.ts
++++ b/CrestDesktop/ui/app/src/spaces/SpaceSwitcherModel.svelte.ts
+@@ -10,7 +10,6 @@ import type { LeafStyle } from "./PagerLeafMotion";
+ import type { PagerFrame, SpacePager } from "./SpacePager";
+ import type { SpacePaints } from "./SpacePaints.svelte";
+ import { SpacePickerMetrics } from "./SpacePickerMetrics";
+-import type { SpacePickerOverflow } from "./SpacePickerOverflow";
+ import { SpacePickerPresentation } from "./SpacePickerPresentation";
+ import { SpacePickerReordering, type SpacePickerReorderingHost } from "./SpacePickerReordering.svelte";
+ import { SpacePickerTone } from "./SpacePickerTone";
+@@ -56,9 +55,6 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
+     private static readonly stripSpacing = 2;
+     private static readonly groupSelectionInset = 3;
+ 
+-    /** The width set aside for each overflow button, in CSS pixels. */
+-    public static readonly overflowButtonWidth = 28;
+-
+     // #endregion
+ 
+     // #region Variables
+@@ -68,8 +64,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
+     /** The Space pager shared with the sidebar strip. */
+     public readonly pager: SpacePager;
+     private width = $state(0);
+-    private edges = $state.raw<PickerEdges>({ previous: null, next: null });
+-    private scrolling: number | null = null;
++    private edges = $state.raw<PickerEdges>({ previous: 0, next: 0 });
+     private laneMotion: LaneMotion | null = null;
+     private readonly frame = $derived.by(() => this.pager.readFrames());
+     private readonly base = $derived.by(() => (this.showsDots ? 16 : 40));
+@@ -106,7 +101,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
+         Timed.reducesMotion() ? { ...tokens.styleChange, duration: 0 } : tokens.styleChange,
+     );
+ 
+-    /** The track width reserved between the utilities. */
++    /** The width of the scroll lane, all the room between the utilities. */
+     public readonly viewport = $derived.by(() =>
+         this.pickerViewportWidth(
+             this.width,
+@@ -125,17 +120,12 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
+         () => new SpacePickerMetrics(this.base, this.scale, this.props.appearance.current.cornerRadius),
+     );
+ 
+-    /** Whether to reserve room beside the lane for scrolling controls. */
++    /** Whether the Spaces are wider than the lane, which then scrolls. */
+     public readonly overflows = $derived.by(() => this.contentWidth > this.viewport);
+ 
+-    /** The width of the scroll lane, after reserving its controls. */
+-    public readonly laneWidth = $derived.by(() =>
+-        Math.max(0, this.viewport - (this.overflows ? 2 * SpaceSwitcherModel.overflowButtonWidth : 0)),
+-    );
+-
+     /** The frame of the segment track inside the lane. */
+     public readonly geometry = $derived.by(
+-        () => new SpacePickerTrack(this.pager, this.style, this.props.spaces.length, this.laneWidth, this.contentWidth),
++        () => new SpacePickerTrack(this.pager, this.style, this.props.spaces.length, this.viewport, this.contentWidth),
+     );
+ 
+     /** The current selection highlight and group outline. */
+@@ -163,6 +153,16 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
+         return this.props.spaces;
+     }
+ 
++    /** How far the lane fades at its leading end, in pixels. */
++    public get fadeStart(): number {
++        return this.edges.previous;
++    }
++
++    /** How far the lane fades at its trailing end, in pixels. */
++    public get fadeEnd(): number {
++        return this.edges.next;
++    }
++
+     /** The width of one Space segment in pixels. */
+     public get segmentWidth(): number {
+         return this.geometry.metrics.segmentWidth;
+@@ -205,7 +205,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
+ 
+         $effect(() => {
+             if (this.reordering.isDragging) return;
+-            void [this.frame, this.position, this.laneWidth, this.overflows, this.geometry];
++            void [this.frame, this.position, this.viewport, this.overflows, this.geometry];
+             untrack(() => this.centre());
+         });
+     }
+@@ -440,76 +440,47 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
+ 
+     // #region Actions - Scrolling
+ 
+-    /** Reads the hidden Spaces after the lane scrolled. */
++    /** Reads how far the ends fade after the lane scrolled. */
+     public scrolled(lane: HTMLElement): void {
+         this.edges = this.geometry.overflowEdges(lane);
+     }
+ 
+-    /** Whether this button can scroll to a hidden Space. */
+-    public canReveal(direction: SpacePickerOverflow): boolean {
+-        return direction.target(this.edges) !== null;
+-    }
+-
+-    /** Scrolls this button's hidden segment into the lane. */
+-    public reveal(direction: SpacePickerOverflow): void {
+-        const element = this.lane;
+-        const target = direction.target(this.edges);
+-        if (!element || target === null || this.reordering.isDragging) return;
+-        const shape = this.geometry;
+-        const { trackPadding, segmentWidth } = shape.metrics;
+-        const start = shape.offset + trackPadding + target * segmentWidth;
+-        const goal = direction.goal(start, segmentWidth, this.laneWidth);
+-        const limit = element.scrollWidth - element.clientWidth;
+-        // The lane scrolls there on the token's spring, a step each frame, and
+-        // says which Spaces lie beyond its edges once it arrives.
+-        const from = element.scrollLeft;
+-        const to = Math.min(limit, Math.max(0, goal));
+-        this.cancelReveal();
+-        if (Timed.reducesMotion()) {
+-            element.scrollLeft = to;
+-            this.edges = shape.overflowEdges(element);
+-            return;
+-        }
+-        const { duration, easing } = Timed.of(tokens.scrollAlignment);
+-        let began: number | null = null;
+-        const step = (now: number): void => {
+-            began ??= now;
+-            const progress = duration > 0 ? Math.min(1, (now - began) / duration) : 1;
+-            element.scrollLeft = from + (to - from) * easing(progress);
+-            if (progress < 1) {
+-                this.scrolling = requestAnimationFrame(step);
+-                return;
+-            }
+-            this.scrolling = null;
+-            this.edges = shape.overflowEdges(element);
++    /**
++     * Scrolls the lane sideways by a mouse wheel's ticks, as the Mac's
++     * `BrowserLayoutSidewaysWheel` does: a wheel with no sideways axis reaches
++     * the Spaces past the lane's ends. A lane whose Spaces all fit lets every
++     * tick go on, and one with a crest lifted keeps still.
++     */
++    public wheel(): Attachment<HTMLElement> {
++        return (lane) => {
++            const listener = (event: WheelEvent): void => {
++                if (!this.overflows || event.ctrlKey) return;
++                const turnsSideways = Math.abs(event.deltaY) > Math.abs(event.deltaX);
++                if (!turnsSideways && !this.reordering.isDragging) return;
++                event.preventDefault();
++                if (!this.reordering.isDragging) lane.scrollLeft += event.deltaY;
++            };
++            lane.addEventListener("wheel", listener, { passive: false });
++            return () => lane.removeEventListener("wheel", listener);
+         };
+-        this.scrolling = requestAnimationFrame(step);
+-    }
+-
+-    /** Stops a reveal before a drag reads the lane's geometry. */
+-    public cancelReveal(): void {
+-        if (this.scrolling === null) return;
+-        cancelAnimationFrame(this.scrolling);
+-        this.scrolling = null;
+     }
+ 
+     private centre(): void {
+         const element = this.lane;
+         if (!element || this.reordering.isDragging) return;
+-        const { frame, position, laneWidth, geometry } = this;
++        const { frame, position, viewport, geometry } = this;
+         const { segmentWidth, trackPadding } = geometry.metrics;
+         const timeline = frame.phase.timeline(this.pager)?.id;
+-        const key = `${position} ${frame.destinationId} ${timeline} ${laneWidth} ${geometry.count} ${segmentWidth} ${geometry.offset} ${trackPadding}`;
++        const key = `${position} ${frame.destinationId} ${timeline} ${viewport} ${geometry.count} ${segmentWidth} ${geometry.offset} ${trackPadding}`;
+         if (element.dataset.centred === key) return;
+         element.dataset.centred = key;
+-        this.cancelReveal();
+         // Leave a fitting lane where it is, without forcing layout on a moving frame.
+         if (!this.overflows) {
+             this.laneMotion = null;
+-            if (this.edges.previous !== null || this.edges.next !== null) this.edges = { previous: null, next: null };
++            if (this.edges.previous || this.edges.next) this.edges = { previous: 0, next: 0 };
+             return;
+         }
+-        element.scrollLeft = this.laneOffset(element, geometry, position, laneWidth);
++        element.scrollLeft = this.laneOffset(element, geometry, position, viewport);
+         this.edges = geometry.overflowEdges(element);
+     }
+ 
+diff --git a/CrestDesktop/ui/app/src/styles.css b/CrestDesktop/ui/app/src/styles.css
+index ba93e6d08..0de9291b9 100644
+--- a/CrestDesktop/ui/app/src/styles.css
++++ b/CrestDesktop/ui/app/src/styles.css
+@@ -3197,6 +3197,21 @@ button.settings-icon-button:hover {
+     overflow: hidden;
+ }
+ 
++/* One too narrow for its Spaces scrolls, fading at an end by as much as lies hidden past it. */
++.space-picker-lane.overflows {
++    overflow-x: auto;
++    scrollbar-width: none;
++    /* Keyboard focus brings a Space clear of the fade. */
++    scroll-padding-inline: var(--crest-layout-space-switcher-fade);
++    mask-image: linear-gradient(
++        to right,
++        transparent,
++        black var(--lane-fade-start),
++        black calc(100% - var(--lane-fade-end)),
++        transparent
++    );
++}
++
+ /* When every Space fits, let a lifted crest scale and float above the track without clipping. */
+ .space-picker-lane:not(.overflows) {
+     overflow: visible;
+@@ -3275,17 +3290,6 @@ button.settings-icon-button:hover {
+     left: 0;
+ }
+ 
+-.space-picker-overflow {
+-    flex: none;
+-    display: grid;
+-    place-items: center;
+-    color: rgb(var(--primary-rgb) / 0.85);
+-}
+-
+-.space-picker-overflow:disabled {
+-    opacity: 0.3;
+-}
+-
+ /* A Space's identity: its crest, or its symbol or emoji, and its lock. */
+ .space-artwork {
+     position: relative;
+diff --git a/CrestMac/Features/Layout/Components/BrowserLayoutSpaceWell.swift b/CrestMac/Features/Layout/Components/BrowserLayoutSpaceWell.swift
+index e758ce6a6..537ef4b2d 100644
+--- a/CrestMac/Features/Layout/Components/BrowserLayoutSpaceWell.swift
++++ b/CrestMac/Features/Layout/Components/BrowserLayoutSpaceWell.swift
+@@ -8,8 +8,8 @@ import SwiftUI
+ /// Fit, the default, keeps each Space at its usual size until the well runs
+ /// out, then narrows them all together, as far as the core's fit allows;
+ /// the well keeps its height. Past that, or at a size the person fixed,
+-/// arrows come in at the well's ends and its track scrolls, keeping the
+-/// shown Space in view.
++/// its track scrolls, keeping the shown Space in view, and fades at an end
++/// that Spaces lie hidden past.
+ struct BrowserLayoutSpaceWell: View {
+     // MARK: - Variables
+ 
+@@ -59,9 +59,7 @@ struct BrowserLayoutSpaceWell: View {
+                 reorderState: sidebarInteraction.sidebarReorderState,
+                 metrics: metrics.scaled(by: scale),
+                 selectSpace: selectSpace,
+-                allocation: BrowserSpaceSwitcherCompactAllocation(
+-                    pickerViewportWidth: width, pickerContentWidth: style.contentWidth(spaceCount: fit.perRow),
+-                    overflowButtonWidth: style.overflowButtonWidth),
++                width: width,
+                 style: style,
+                 sidebarLook: browser.availableSpaces.first { $0.id == browser.selectedSpaceID }?.shown
+             )
+diff --git a/CrestMac/Features/Sidebar/Components/BrowserSpaceSwitcher/PlatformSpacePickerPresentation.swift b/CrestMac/Features/Sidebar/Components/BrowserSpaceSwitcher/PlatformSpacePickerPresentation.swift
+index 7d470e080..7e813dbdc 100644
+--- a/CrestMac/Features/Sidebar/Components/BrowserSpaceSwitcher/PlatformSpacePickerPresentation.swift
++++ b/CrestMac/Features/Sidebar/Components/BrowserSpaceSwitcher/PlatformSpacePickerPresentation.swift
+@@ -31,7 +31,7 @@ struct PlatformSpacePickerPresentation: NSViewRepresentable {
+ }
+ 
+ @MainActor
+-final class SpacePickerPresentationView: NSView, SpacePickerLaneMover {
++final class SpacePickerPresentationView: NSView {
+ 
+     /// The soft highlight across the group of the selected Space, under the
+     /// selector.
+@@ -41,8 +41,10 @@ final class SpacePickerPresentationView: NSView, SpacePickerLaneMover {
+     private var presentation: SpacePagerPresentation?
+     private var style = CrestSpaceIconPickerStyle.compact
+     private weak var clipView: NSClipView?
+-    /// Hears which Spaces the lane hides at each end, and the direction its
+-    /// Spaces run in.
++    /// Scrolls the lane sideways by the ticks of a mouse wheel.
++    private let sidewaysWheel = BrowserLayoutSidewaysWheelView()
++    /// Hears how far the lane fades at each end, and the direction its Spaces
++    /// run in.
+     private weak var lane: SpacePickerLane?
+     private var layoutDirection = LayoutDirection.leftToRight
+     private var laneSettlingScheduled = false
+@@ -70,6 +72,7 @@ final class SpacePickerPresentationView: NSView, SpacePickerLaneMover {
+         wantsLayer = true
+         layer?.addSublayer(groupOutline)
+         layer?.addSublayer(highlight)
++        addSubview(sidewaysWheel)
+         setAccessibilityElement(false)
+     }
+ 
+@@ -121,35 +124,14 @@ final class SpacePickerPresentationView: NSView, SpacePickerLaneMover {
+         }
+     }
+ 
+-    /// Tells the picker's arrows which Spaces the lane hides at each end.
++    /// Tells the picker how far the lane fades at each end.
+     private func readLane() {
+-        guard let lane, let clipView, let document = clipView.documentView,
+-            let segment = spaceIDs.first.flatMap({ frames[$0] }), segment.width > 0
+-        else { return }
++        guard let lane, let clipView, let document = clipView.documentView else { return }
+         // The native lane counts from its left, and the Spaces from its
+         // leading end.
+         var visible = clipView.bounds.offsetBy(dx: -document.bounds.minX, dy: 0)
+         if layoutDirection == .rightToLeft { visible.origin.x = document.bounds.width - visible.maxX }
+-        lane.read(
+-            BrowserSpacePickerOverflow(
+-                visibleRect: visible, contentWidth: document.bounds.width, spaceCount: spaceIDs.count,
+-                segmentWidth: segment.width, style: style))
+-    }
+-
+-    /// Scrolls the lane until the Space at `index` stands at its `edge`.
+-    func bring(_ index: Int, to edge: HorizontalEdge, animation: Animation?) {
+-        guard let clipView, let document = clipView.documentView, spaceIDs.indices.contains(index),
+-            let frame = frames[spaceIDs[index]]
+-        else { return }
+-        let segment = document.convert(frame, from: self)
+-        let atLeft = (edge == .leading) == (layoutDirection == .leftToRight)
+-        let minimum = document.bounds.minX
+-        let maximum = max(minimum, document.bounds.maxX - clipView.bounds.width)
+-        let offset = min(maximum, max(minimum, atLeft ? segment.minX : segment.maxX - clipView.bounds.width))
+-        guard let animation else { return scroll(to: offset) }
+-        NSAnimationContext.animate(animation) {
+-            clipView.animator().setBoundsOrigin(CGPoint(x: offset, y: clipView.bounds.minY))
+-        }
++        lane.read(BrowserSpacePickerOverflow(visibleRect: visible, contentWidth: document.bounds.width))
+     }
+ 
+     /// Centers the shown Space again once the lane, or what it scrolls, has
+@@ -200,7 +182,6 @@ final class SpacePickerPresentationView: NSView, SpacePickerLaneMover {
+         }
+         self.style = style
+         self.lane = lane
+-        lane?.mover = self
+         self.layoutDirection = layoutDirection
+         // The layers keep their places as the pager moves; only whether
+         // they show changes.
+@@ -243,6 +224,7 @@ final class SpacePickerPresentationView: NSView, SpacePickerLaneMover {
+             guard window != nil, let scrollView = enclosingScrollView else { return }
+             if clipView !== scrollView.contentView { needsInitialPosition = true }
+             follow(scrollView.contentView)
++            sidewaysWheel.connectSoon()
+             if !isObserving {
+                 isObserving = true
+                 presentation?.observe(owner: self) { [weak self] in self?.receive($0) }
+diff --git a/CrestMobile/Features/Sidebar/Components/BrowserSpaceSwitcher/PlatformSpacePickerPresentation.swift b/CrestMobile/Features/Sidebar/Components/BrowserSpaceSwitcher/PlatformSpacePickerPresentation.swift
+index 84d43e07d..563f94163 100644
+--- a/CrestMobile/Features/Sidebar/Components/BrowserSpaceSwitcher/PlatformSpacePickerPresentation.swift
++++ b/CrestMobile/Features/Sidebar/Components/BrowserSpaceSwitcher/PlatformSpacePickerPresentation.swift
+@@ -2,7 +2,7 @@ import SwiftUI
+ import UIKit
+ 
+ /// Only the highlight layer and icon lane follow touch samples. Icon buttons,
+-/// accessibility, ordering and overflow controls remain in the shared picker.
++/// accessibility, ordering and the fading ends remain in the shared picker.
+ struct PlatformSpacePickerPresentation: UIViewRepresentable {
+     let presentation: SpacePagerPresentation
+     let style: CrestSpaceIconPickerStyle
+@@ -75,7 +75,7 @@ final class SpacePickerPresentationView: UIView {
+         // they show changes.
+         layer.opacity = drawsHighlight ? 1 : 0
+         // Anchor resolution introduces subpixel rounding during native scrolling.
+-        // That is not a layout change and must not recenter manual overflow taps.
++        // That is not a layout change and must not recenter manual scrolling.
+         let oldWidth = ids.first.flatMap { self.frames[$0]?.width } ?? 0
+         let newWidth = spaces.first.flatMap { frames[$0.id]?.width } ?? 0
+         if ids != spaces.map(\.id) || abs(oldWidth - newWidth) > 0.5 { needsInitialPosition = true }
+diff --git a/CrestShared/Features/Sidebar/Components/BrowserSpaceSwitcher/Components/BrowserSpaceSwitcherCompactPicker.swift b/CrestShared/Features/Sidebar/Components/BrowserSpaceSwitcher/Components/BrowserSpaceSwitcherCompactPicker.swift
+index b85d0ad50..32cf200bc 100644
+--- a/CrestShared/Features/Sidebar/Components/BrowserSpaceSwitcher/Components/BrowserSpaceSwitcherCompactPicker.swift
++++ b/CrestShared/Features/Sidebar/Components/BrowserSpaceSwitcher/Components/BrowserSpaceSwitcherCompactPicker.swift
+@@ -1,6 +1,7 @@
+ import SwiftUI
+ 
+-/// A stable-height scroll lane with explicit controls for mouse-only scrolling.
++/// A stable-height scroll lane as wide as its room, fading at an end that
++/// Spaces lie hidden past.
+ struct BrowserSpaceSwitcherCompactPicker: View {
+     // MARK: - Variables
+ 
+@@ -9,7 +10,8 @@ struct BrowserSpaceSwitcherCompactPicker: View {
+     var reorderState: BrowserSidebarReorderState? = nil
+     let metrics: BrowserSpacePickerMetrics
+     let selectSpace: (UUID) -> Void
+-    let allocation: BrowserSpaceSwitcherCompactAllocation
++    /// How wide the lane is.
++    let width: CGFloat
+     /// The picker's style, before its corners take the tabs' radius.
+     var style: CrestSpaceIconPickerStyle = .compact
+     /// The selected Space's look as the sidebar the picker lies on draws it,
+@@ -17,16 +19,17 @@ struct BrowserSpaceSwitcherCompactPicker: View {
+     var sidebarLook: PaintedLook? = nil
+ 
+     @Environment(\.accessibilityReduceMotion) private var reduceMotion
++    @Environment(\.layoutDirection) private var layoutDirection
+     @Environment(\.self) private var environment
+     @Environment(\.spacePagerPresentation) private var spacePagerPresentation
+     @Environment(\.spacePickerStandsOverList) private var standsOverList
+     private let appearance = BrowserDeviceAppearanceStore.shared
+-    /// Which Spaces the lane hides at each end, as SwiftUI last heard.
++    /// How far the lane fades at each end, as SwiftUI last heard.
+     @State private var scrolledOverflow = BrowserSpacePickerOverflow()
+     @State private var lane = SpacePickerLane()
+     @State private var viewport = CGRect.zero
+ 
+-    /// Which Spaces the lane hides at each end, for the arrows there.
++    /// How far the lane fades at each end.
+     private var overflow: BrowserSpacePickerOverflow { lane.overflow ?? scrolledOverflow }
+ 
+     /// The picker's style with corners as round as the tabs' and pins'.
+@@ -38,26 +41,17 @@ struct BrowserSpaceSwitcherCompactPicker: View {
+ 
+     var body: some View {
+         ScrollViewReader { reader in
+-            HStack(spacing: 0) {
+-                if allocation.usesOverflow {
+-                    overflowButton(forward: false, reader: reader)
++            track
++                .task(id: selectedSpaceID) {
++                    await Task.yield()
++                    revealSelection(reader, animated: true)
+                 }
+-                track
+-                if allocation.usesOverflow {
+-                    overflowButton(forward: true, reader: reader)
++                .onChange(of: width) {
++                    revealSelection(reader, animated: false)
++                }
++                .onChange(of: spaces.map(\.id)) {
++                    revealSelection(reader, animated: false)
+                 }
+-            }
+-            .frame(width: allocation.pickerViewportWidth)
+-            .task(id: selectedSpaceID) {
+-                await Task.yield()
+-                revealSelection(reader, animated: true)
+-            }
+-            .onChange(of: allocation.pickerViewportWidth) {
+-                revealSelection(reader, animated: false)
+-            }
+-            .onChange(of: spaces.map(\.id)) {
+-                revealSelection(reader, animated: false)
+-            }
+         }
+         .accessibilitySortPriority(BrowserSpaceSwitcherLayout.pickerAccessibilityPriority)
+     }
+@@ -92,14 +86,14 @@ struct BrowserSpaceSwitcherCompactPicker: View {
+                     BrowserSpacePickerIcon(space: space, metrics: metrics, dots: dots, symbolColor: overrides[space.id])
+                 }
+             }
+-            .frame(minWidth: allocation.scrollViewportWidth, alignment: .center)
++            .frame(minWidth: width, alignment: .center)
+         }
+         .environment(\.spacePickerLane, lane)
+-        // `.hidden` still reserves a legacy scrollbar on macOS. The flanking
+-        // buttons provide scrolling without requiring a horizontal gesture.
++        // `.hidden` still reserves a legacy scrollbar on macOS.
+         .scrollIndicators(.never)
+         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+-        .frame(width: allocation.scrollViewportWidth, height: style.trackHeight)
++        .frame(width: width, height: style.trackHeight)
++        .mask { endFades }
+         .clipShape(CrestSpaceIconPickerShape(style: style))
+         .background {
+             if standsOverList {
+@@ -114,8 +108,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
+         .onScrollGeometryChange(for: BrowserSpacePickerOverflow.self) { geometry in
+             BrowserSpacePickerOverflow(
+                 visibleRect: geometry.visibleRect,
+-                contentWidth: geometry.contentSize.width,
+-                spaceCount: spaces.count, segmentWidth: segmentWidth, style: style
++                contentWidth: geometry.contentSize.width
+             )
+         } action: { _, value in
+             scrolledOverflow = value
+@@ -153,42 +146,31 @@ struct BrowserSpaceSwitcherCompactPicker: View {
+             })
+     }
+ 
+-    private func overflowButton(forward: Bool, reader: ScrollViewProxy) -> some View {
+-        let targetIndex = forward ? overflow.nextIndex : overflow.previousIndex
+-        let title: LocalizedStringResource = forward ? "Show Next Spaces" : "Show Previous Spaces"
+-        return Button {
+-            guard let targetIndex, spaces.indices.contains(targetIndex) else { return }
+-            if let mover = lane.mover {
+-                mover.bring(targetIndex, to: forward ? .leading : .trailing, animation: scrollAnimation)
+-                return
+-            }
+-            withAnimation(scrollAnimation) {
+-                reader.scrollTo(spaces[targetIndex].id, anchor: forward ? .leading : .trailing)
+-            }
+-        } label: {
+-            Image(systemName: forward ? "chevron.forward" : "chevron.backward")
+-                .font(.caption.weight(.semibold))
+-                .frame(
+-                    width: style.overflowButtonWidth,
+-                    height: style.height
+-                )
+-                .contentShape(.rect)
+-                // The sidebar's own ink reaches the arrow, so the button
+-                // style leaves it as strong where it does nothing.
+-                .opacity(targetIndex == nil ? CrestOpacity.disabledGlyph : 1)
+-        }
+-        .buttonStyle(.borderless)
+-        .disabled(targetIndex == nil)
+-        .accessibilityLabel(Text(title))
+-        .help(Text(title))
+-        .accessibilityIdentifier(forward ? "space-picker-next" : "space-picker-previous")
++    /// Fades the track out at an end that Spaces lie hidden past, and shows
++    /// all of it otherwise. A gradient runs from left to right whichever way
++    /// the Spaces do.
++    private var endFades: some View {
++        let runsLeftToRight = layoutDirection == .leftToRight
++        let left = runsLeftToRight ? overflow.previousFade : overflow.nextFade
++        let right = runsLeftToRight ? overflow.nextFade : overflow.previousFade
++        let length = max(1, width)
++        return LinearGradient(
++            stops: [
++                .init(color: .black.opacity(left > 0 ? 0 : 1), location: 0),
++                .init(color: .black, location: min(0.5, left / length)),
++                .init(color: .black, location: 1 - min(0.5, right / length)),
++                .init(color: .black.opacity(right > 0 ? 0 : 1), location: 1),
++            ], startPoint: UnitPoint(x: 0, y: 0.5), endPoint: UnitPoint(x: 1, y: 0.5)
++        )
++        .environment(\.layoutDirection, .leftToRight)
++        .animation(CrestMotion.styleChange.unlessReducingMotion(reduceMotion), value: overflow)
+     }
+ 
+     private var segmentWidth: CGFloat {
+         guard style.fillsSegments, !spaces.isEmpty else { return style.minimumSegmentWidth }
+         return max(
+             style.minimumSegmentWidth,
+-            (allocation.scrollViewportWidth - 2 * style.trackPadding) / CGFloat(style.perRow(of: spaces.count)))
++            (width - 2 * style.trackPadding) / CGFloat(style.perRow(of: spaces.count)))
+     }
+ 
+     private var scrollAnimation: Animation? {
+diff --git a/CrestShared/Features/Sidebar/Components/BrowserSpaceSwitcher/Components/BrowserSpaceSwitcherScrollingSegments.swift b/CrestShared/Features/Sidebar/Components/BrowserSpaceSwitcher/Components/BrowserSpaceSwitcherScrollingSegments.swift
+index 9f5b8f6e5..3fd0c2fcd 100644
+--- a/CrestShared/Features/Sidebar/Components/BrowserSpaceSwitcher/Components/BrowserSpaceSwitcherScrollingSegments.swift
++++ b/CrestShared/Features/Sidebar/Components/BrowserSpaceSwitcher/Components/BrowserSpaceSwitcherScrollingSegments.swift
+@@ -1,7 +1,7 @@
+ import SwiftUI
+ 
+ /// Touch keeps the capsule appearance, using the same progress-driven buttons
+-/// and clear overflow controls as the compact desktop lane.
++/// and fading ends as the compact desktop lane.
+ struct BrowserSpaceSwitcherScrollingSegments: View {
+     // MARK: - Variables
+ 
+@@ -22,14 +22,10 @@ struct BrowserSpaceSwitcherScrollingSegments: View {
+             let scale = iconSizing.scale(
+                 chosen: chosenIconScale, spaceCount: spaces.count, style: base, width: geometry.size.width)
+             let style = base.scaled(by: scale)
+-            let allocation = BrowserSpaceSwitcherCompactAllocation(
+-                pickerViewportWidth: geometry.size.width,
+-                pickerContentWidth: style.contentWidth(spaceCount: spaces.count),
+-                overflowButtonWidth: style.overflowButtonWidth)
+             BrowserSpaceSwitcherCompactPicker(
+                 spaces: spaces, selectedSpaceID: selectedSpaceID,
+                 reorderState: reorderState, metrics: metrics.scaled(by: scale), selectSpace: selectSpace,
+-                allocation: allocation, style: style)
++                width: geometry.size.width, style: style)
+         }
+         .frame(
+             height: CrestSpaceIconPickerStyle.touch.scaled(
+diff --git a/CrestShared/Features/Sidebar/Components/BrowserSpaceSwitcher/Models/SpaceIconSizing+Fitting.swift b/CrestShared/Features/Sidebar/Components/BrowserSpaceSwitcher/Models/SpaceIconSizing+Fitting.swift
+index e3b23da32..d19e69293 100644
+--- a/CrestShared/Features/Sidebar/Components/BrowserSpaceSwitcher/Models/SpaceIconSizing+Fitting.swift
++++ b/CrestShared/Features/Sidebar/Components/BrowserSpaceSwitcher/Models/SpaceIconSizing+Fitting.swift
+@@ -6,7 +6,7 @@ import Foundation
+ /// Fitting takes the largest step of the Space icon scale, from the usual
+ /// size down to `fittingFloor`, at which every Space lies side by side across
+ /// the strip, and never draws them larger than usual. Below the floor the
+-/// strip scrolls with its overflow arrows instead of shrinking further.
++/// strip scrolls, its ends fading, instead of shrinking further.
+ /// Fitting moves in the slider's own steps, so a live sidebar resize redraws
+ /// the crests only as the strip crosses one, not on every frame.
+ extension SpaceIconSizing {
+diff --git a/CrestShared/Features/Sidebar/Support/BrowserSpacePickerOverflow.swift b/CrestShared/Features/Sidebar/Support/BrowserSpacePickerOverflow.swift
+index 56c0459b1..30ce1cc3a 100644
+--- a/CrestShared/Features/Sidebar/Support/BrowserSpacePickerOverflow.swift
++++ b/CrestShared/Features/Sidebar/Support/BrowserSpacePickerOverflow.swift
+@@ -1,23 +1,29 @@
+ import CoreGraphics
+ 
+-/// Only changes when another Space becomes hidden or an edge is reached.
++/// How far a Space picker's lane fades at each end: as much as lies hidden
++/// past it, up to the whole fade.
+ struct BrowserSpacePickerOverflow: Equatable {
+-    var previousIndex: Int?
+-    var nextIndex: Int?
++    // MARK: - Variables
+ 
++    private(set) var previousFade: CGFloat = 0
++    private(set) var nextFade: CGFloat = 0
++
++    // MARK: - Initializers
++
++    /// A lane that shows every Space.
+     init() {}
+ 
+-    init(
+-        visibleRect: CGRect, contentWidth: CGFloat, spaceCount: Int, segmentWidth: CGFloat,
+-        style: CrestSpaceIconPickerStyle
+-    ) {
+-        guard spaceCount > 0 else { return }
+-        let padding = style.trackPadding
+-        if visibleRect.minX > 0.5 {
+-            previousIndex = min(spaceCount - 1, max(0, Int(floor((visibleRect.minX - padding) / segmentWidth))))
+-        }
+-        if visibleRect.maxX < contentWidth - 0.5 {
+-            nextIndex = min(spaceCount - 1, max(0, Int(floor((visibleRect.maxX - padding) / segmentWidth))))
+-        }
++    /// A lane that shows `visibleRect` of Spaces `contentWidth` wide, counted
++    /// from their leading end.
++    init(visibleRect: CGRect, contentWidth: CGFloat) {
++        previousFade = Self.fade(hiding: visibleRect.minX)
++        nextFade = Self.fade(hiding: contentWidth - visibleRect.maxX)
++    }
++
++    // MARK: - Actions - Measuring
++
++    /// The fade of an end that hides `length`, in whole points.
++    private static func fade(hiding length: CGFloat) -> CGFloat {
++        min(BrowserSpaceSwitcherLayout.overflowFade, max(0, length.rounded()))
+     }
+ }
+diff --git a/CrestShared/Features/Sidebar/Support/BrowserSpaceSwitcherLayout.swift b/CrestShared/Features/Sidebar/Support/BrowserSpaceSwitcherLayout.swift
+index 5a666cc22..d14c7736e 100644
+--- a/CrestShared/Features/Sidebar/Support/BrowserSpaceSwitcherLayout.swift
++++ b/CrestShared/Features/Sidebar/Support/BrowserSpaceSwitcherLayout.swift
+@@ -3,7 +3,8 @@ import Foundation
+ 
+ /// How the Space pickers are sized and scroll to the shown Space.
+ enum BrowserSpaceSwitcherLayout {
+-    static let overflowButtonWidth = CrestSpaceIconPickerMetrics.overflowButtonWidth
++    /// The most the track fades at an end that Spaces lie hidden past.
++    static let overflowFade = CGFloat(DesignLayout.spaceSwitcherFade.points)
+ 
+     /// VoiceOver reads the picker before what stands after it.
+     static let pickerAccessibilityPriority: Double = 2
+@@ -26,18 +27,3 @@ enum BrowserSpaceSwitcherLayout {
+             : spaceIDs.first
+     }
+ }
+-
+-struct BrowserSpaceSwitcherCompactAllocation: Equatable, Sendable {
+-    let pickerViewportWidth: CGFloat
+-    let pickerContentWidth: CGFloat
+-    var overflowButtonWidth: CGFloat = BrowserSpaceSwitcherLayout.overflowButtonWidth
+-
+-    var usesOverflow: Bool {
+-        pickerContentWidth > pickerViewportWidth
+-    }
+-
+-    var scrollViewportWidth: CGFloat {
+-        max(0, pickerViewportWidth - (usesOverflow ? 2 * overflowButtonWidth : 0))
+-    }
+-
+-}
+diff --git a/CrestShared/Features/Sidebar/Support/SpacePickerLane.swift b/CrestShared/Features/Sidebar/Support/SpacePickerLane.swift
+index 774c1b9bb..008780b87 100644
+--- a/CrestShared/Features/Sidebar/Support/SpacePickerLane.swift
++++ b/CrestShared/Features/Sidebar/Support/SpacePickerLane.swift
+@@ -3,37 +3,26 @@ import SwiftUI
+ /// The lane a Space picker scrolls its Spaces in, as the native scroll view
+ /// has it. Where a platform moves that view itself, to keep the lane with the
+ /// pages, it reads the lane here after each move, since what SwiftUI last
+-/// heard of it can be from before the move. The arrows move the lane the same
+-/// way there: SwiftUI returns a lane it scrolled to where it last sent it
+-/// once a new Space widens it.
++/// heard of it can be from before the move.
+ @MainActor
+ @Observable
+ final class SpacePickerLane {
+     // MARK: - Variables
+ 
+-    /// Which Spaces the lane hides at each end, or nil where the platform
+-    /// leaves it to SwiftUI to say.
++    /// How far the lane fades at each end, or nil where the platform leaves
++    /// it to SwiftUI to say.
+     private(set) var overflow: BrowserSpacePickerOverflow?
+-    /// What moves the lane, or nil where the platform leaves it to SwiftUI.
+-    @ObservationIgnored weak var mover: (any SpacePickerLaneMover)?
+ 
+     // MARK: - Actions - Reading
+ 
+-    /// Takes the lane's `overflow` as it is now. A lane that scrolled without
+-    /// hiding another Space tells no one.
++    /// Takes the lane's `overflow` as it is now. A lane that scrolled with
++    /// both its ends well hidden tells no one.
+     func read(_ overflow: BrowserSpacePickerOverflow) {
+         guard overflow != self.overflow else { return }
+         self.overflow = overflow
+     }
+ }
+ 
+-/// The native view that moves a Space picker's lane.
+-@MainActor
+-protocol SpacePickerLaneMover: AnyObject {
+-    /// Scrolls the lane until the Space at `index` stands at its `edge`.
+-    func bring(_ index: Int, to edge: HorizontalEdge, animation: Animation?)
+-}
+-
+ extension EnvironmentValues {
+     /// The lane the Space picker here scrolls in, or nil for one that never
+     /// scrolls.
+diff --git a/CrestShared/Features/Spaces/Components/CrestSpaceSelector/Components/CrestSpaceIconPicker/Support/CrestSpaceIconPickerMetrics.swift b/CrestShared/Features/Spaces/Components/CrestSpaceSelector/Components/CrestSpaceIconPicker/Support/CrestSpaceIconPickerMetrics.swift
+index f9b56aeff..415bb45ca 100644
+--- a/CrestShared/Features/Spaces/Components/CrestSpaceSelector/Components/CrestSpaceIconPicker/Support/CrestSpaceIconPickerMetrics.swift
++++ b/CrestShared/Features/Spaces/Components/CrestSpaceSelector/Components/CrestSpaceIconPicker/Support/CrestSpaceIconPickerMetrics.swift
+@@ -9,7 +9,6 @@ enum CrestSpaceIconPickerMetrics {
+     /// How far the selector sits inside a group's highlight: the track's
+     /// padding, so the two keep concentric corners.
+     static let groupSelectionInset: CGFloat = trackPadding
+-    static let overflowButtonWidth: CGFloat = 28
+ }
+ 
+ /// Styling changes with input size; selection, overflow and actions are shared.
+@@ -22,14 +21,13 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
+         trackPadding: CrestSpaceIconPickerMetrics.trackPadding,
+         segmentCornerRadius: CrestSpaceIconPickerMetrics.cornerRadius,
+         minimumSegmentWidth: CrestSpaceIconPickerMetrics.segmentWidth, smallestSegment: .zero,
+-        overflowButtonWidth: CrestSpaceIconPickerMetrics.overflowButtonWidth, fillsSegments: false)
++        fillsSegments: false)
+     /// How wide a dot's segment is under a pointer, and under a finger.
+     private static let pointerDotSegmentWidth: CGFloat = 16
+     private static let touchDotSegmentWidth: CGFloat = 26
+     static let touch = CrestSpaceIconPickerStyle(
+         name: "touch", height: 48, trackPadding: CrestSpaceIconPickerMetrics.trackPadding, segmentCornerRadius: nil,
+-        minimumSegmentWidth: 52, smallestSegment: CGSize(width: 44, height: 42), overflowButtonWidth: 44,
+-        fillsSegments: true)
++        minimumSegmentWidth: 52, smallestSegment: CGSize(width: 44, height: 42), fillsSegments: true)
+ 
+     // MARK: - Variables
+ 
+@@ -51,8 +49,6 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
+     /// segments shrink with their crests.
+     private(set) var smallestSegment: CGSize
+ 
+-    let overflowButtonWidth: CGFloat
+-
+     /// Whether the segments widen to share the whole width the picker has.
+     private(set) var fillsSegments: Bool
+ 
+@@ -84,7 +80,7 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
+ 
+     private init(
+         name: String, height: CGFloat, trackPadding: CGFloat, segmentCornerRadius: CGFloat?,
+-        minimumSegmentWidth: CGFloat, smallestSegment: CGSize, overflowButtonWidth: CGFloat, fillsSegments: Bool
++        minimumSegmentWidth: CGFloat, smallestSegment: CGSize, fillsSegments: Bool
+     ) {
+         self.name = name
+         self.height = height
+@@ -92,7 +88,6 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
+         self.segmentCornerRadius = segmentCornerRadius
+         self.minimumSegmentWidth = minimumSegmentWidth
+         self.smallestSegment = smallestSegment
+-        self.overflowButtonWidth = overflowButtonWidth
+         self.fillsSegments = fillsSegments
+     }
+ 
+diff --git a/CrestShared/Resources/Localizable.xcstrings b/CrestShared/Resources/Localizable.xcstrings
+index ab3b7ab35..52ab307bc 100644
+--- a/CrestShared/Resources/Localizable.xcstrings
++++ b/CrestShared/Resources/Localizable.xcstrings
+@@ -13592,9 +13592,6 @@
+     },
+     "Show more tabs" : {
+ 
+-    },
+-    "Show Next Spaces" : {
+-
+     },
+     "Show Notes" : {
+ 
+@@ -13633,9 +13630,6 @@
+     },
+     "Show Page Tools" : {
+ 
+-    },
+-    "Show Previous Spaces" : {
+-
+     },
+     "Show QR Code" : {
+ 
