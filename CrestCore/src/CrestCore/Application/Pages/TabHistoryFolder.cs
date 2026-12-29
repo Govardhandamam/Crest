@@ -42,6 +42,10 @@ internal sealed class TabHistoryFolder : IDisposable {
     private Task worker = Task.CompletedTask;
     private bool isWorking;
     private bool isClosed;
+    private static readonly Lock probing = new();
+    private static void Probe(string line) {
+        lock (probing) File.AppendAllText(Path.Combine(Path.GetTempPath(), "crest-probe.txt"), DateTime.UtcNow.ToString("HH:mm:ss.fff ") + line + "\n");
+    }
 
     /// The tabs that have a file, with their Spaces.
     public IReadOnlyList<(Guid SpaceId, Guid TabId)> Tabs => [.. spaces.Select(entry => (entry.Value, entry.Key))];
@@ -115,7 +119,11 @@ internal sealed class TabHistoryFolder : IDisposable {
             unwritten[path] = contents;
             if (isWorking) return;
             isWorking = true;
-            worker = Task.Run(WriteAll);
+            long asked = System.Diagnostics.Stopwatch.GetTimestamp();
+            worker = Task.Run(() => {
+                Probe($"{root}|start|{System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds:F0}|{Path.GetFileName(path)}");
+                WriteAll();
+            });
         }
     }
 
@@ -133,6 +141,7 @@ internal sealed class TabHistoryFolder : IDisposable {
             try {
                 Apply(next.Key, next.Value);
             } catch (Exception error) when (IsDeviceFailure(error)) {
+                Probe($"{root}|{(next.Value is null ? "remove" : "write")} failed|{error.GetType().Name} 0x{error.HResult:X8}|{error.Message}|{error.StackTrace?.Split('\n').LastOrDefault(l => l.Contains("System.IO"))?.Trim()}");
                 // The tab goes without this history. One that could not be
                 // removed is found again at the next launch.
             }

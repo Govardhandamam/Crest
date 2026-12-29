@@ -171,7 +171,41 @@ public sealed class TabHistoryFileTests {
         using var launch = new Launch(directory);
         var (tab, _) = launch.Browse(launch.Workspace, launch.Space, First, Second);
         launch.Clock.Advance(TabHistories.GatheringTime);
-        Assert.True(Settles(directory, stored => stored.SequenceEqual([tab])));
+        bool settled = Settles(directory, stored => stored.SequenceEqual([tab]));
+        if (!settled) Note($"NOT SETTLED {directory.Path} tab {tab}: " + string.Join(" ; ", Directory.GetFileSystemEntries(directory.Path, "*", SearchOption.AllDirectories)));
+        Assert.True(settled);
+    }
+
+    private static readonly Lock noting = new();
+    private static void Note(string line) {
+        lock (noting) File.AppendAllText(Path.Combine(Path.GetTempPath(), "crest-notes.txt"), DateTime.UtcNow.ToString("HH:mm:ss.fff ") + line + "\n");
+    }
+
+    /// Temporary: the same scenario many times, with and without a reader looking on.
+    [Fact]
+    public void Repeated() {
+        foreach (bool looks in new[] { true, false }) {
+            int missing = 0;
+            var slowest = 0L;
+            Parallel.For(0, 600, new ParallelOptions { MaxDegreeOfParallelism = 4 }, _ => {
+                using var directory = new StorageDirectory();
+                using var launch = new Launch(directory);
+                var (tab, _) = launch.Browse(launch.Workspace, launch.Space, First, Second);
+                launch.Clock.Advance(TabHistories.GatheringTime);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                if (!looks) Thread.Sleep(300);
+                bool there = SpinWait.SpinUntil(() => {
+                    try {
+                        return Stored(directory).SequenceEqual([tab]);
+                    } catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
+                        return false;
+                    }
+                }, TimeSpan.FromSeconds(3));
+                if (!there) Interlocked.Increment(ref missing);
+                lock (noting) slowest = Math.Max(slowest, there ? watch.ElapsedMilliseconds : 0);
+            });
+            Note($"REPEATED looks={looks} missing {missing} of 600, slowest that came {slowest} ms");
+        }
     }
 
     /// Crest can be ended after a tab's address reached the disk and before its
