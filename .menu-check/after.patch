@@ -9526,7 +9526,7 @@ index 4251b228..fb69dc0e 100644
              destination: destination,
              core: browser.core,
 diff --git a/CrestShared/Features/Settings/CorePage/BrowserSettingsSurfaceViews.swift b/CrestShared/Features/Settings/CorePage/BrowserSettingsSurfaceViews.swift
-index 2b57c5cc..4301ecef 100644
+index 2b57c5cc..5581b584 100644
 --- a/CrestShared/Features/Settings/CorePage/BrowserSettingsSurfaceViews.swift
 +++ b/CrestShared/Features/Settings/CorePage/BrowserSettingsSurfaceViews.swift
 @@ -6,7 +6,6 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
@@ -9580,7 +9580,15 @@ index 2b57c5cc..4301ecef 100644
          case .linkRoutes: drawer.linkRoutes()
          case .appIdentity: drawer.appIdentity()
          case .softwareUpdates: drawer.softwareUpdates()
-@@ -360,7 +351,6 @@ private struct SettingsSurfaceDrawingMemberVisitor: SettingsSurfaceVisitor {
+@@ -322,7 +313,6 @@ private enum SettingsSurfaceDrawingMember {
+     case translationLanguages
+     case pictureInPicturePreview
+     case tabTidying
+-    case sidebarWidgets
+     case linkRoutes
+     case appIdentity
+     case softwareUpdates
+@@ -360,7 +350,6 @@ private struct SettingsSurfaceDrawingMemberVisitor: SettingsSurfaceVisitor {
      func translationLanguages() -> SettingsSurfaceDrawingMember { .translationLanguages }
      func pictureInPicturePreview() -> SettingsSurfaceDrawingMember { .pictureInPicturePreview }
      func tabTidying() -> SettingsSurfaceDrawingMember { .tabTidying }
@@ -12678,6 +12686,30 @@ index 73b9fad0..22512161 100644
      var openHistoryEntry: (HistoryEntryState, BrowserSpaceRuntimeAssignment) -> Void = { _, _ in }
      var openDownload: (UUID, DownloadDestination, BrowserSpaceRuntimeAssignment) -> Void = { _, _, _ in }
      var performDownloadAction: (UUID, DownloadRowAction, BrowserSpaceRuntimeAssignment) -> Void = { _, _, _ in }
+diff --git a/CrestShared/Infrastructure/Core/Changes/Session/AppPreferencesChanged+CoreState.swift b/CrestShared/Infrastructure/Core/Changes/Session/AppPreferencesChanged+CoreState.swift
+index 6158c541..f77e1fcd 100644
+--- a/CrestShared/Infrastructure/Core/Changes/Session/AppPreferencesChanged+CoreState.swift
++++ b/CrestShared/Infrastructure/Core/Changes/Session/AppPreferencesChanged+CoreState.swift
+@@ -1,6 +1,6 @@
+ import Foundation
+ 
+-extension AppPreferencesChanged {
++extension AppPreferencesChanged: FollowedChange {
+     @MainActor func apply(to state: CoreState) {
+         state.workspaces[workspaceID]?.apply(self)
+         state.touch(workspaceID)
+diff --git a/CrestShared/Infrastructure/Core/CrestCore.swift b/CrestShared/Infrastructure/Core/CrestCore.swift
+index 9d875463..46350f4c 100644
+--- a/CrestShared/Infrastructure/Core/CrestCore.swift
++++ b/CrestShared/Infrastructure/Core/CrestCore.swift
+@@ -442,6 +442,7 @@ final class CrestCore {
+         if !batch.pageRecords.isEmpty { tell([batch.pageRecords]) }
+         tell(batch.take(SitePermissionsChanged.self))
+         tell(batch.take(SiteZoomChanged.self))
++        tell(batch.take(AppPreferencesChanged.self))
+         tell(batch.take((any CorePromptChange).self))
+         tell(batch.take(DownloadUpdated.self))
+         tell(batch.take(DownloadStarted.self))
 diff --git a/CrestShared/Infrastructure/Engines/CorePage.swift b/CrestShared/Infrastructure/Engines/CorePage.swift
 index f49c0c0c..dd5c8447 100644
 --- a/CrestShared/Infrastructure/Engines/CorePage.swift
