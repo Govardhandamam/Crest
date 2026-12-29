@@ -19000,6 +19000,24 @@ index 67a9dc49..23bce619 100644
      }
  
      // MARK: - Actions - Prompts
+diff --git a/CrestTests/BrowserGeolocationFallbackTests.swift b/CrestTests/BrowserGeolocationFallbackTests.swift
+index b9e2468a..7a734c08 100644
+--- a/CrestTests/BrowserGeolocationFallbackTests.swift
++++ b/CrestTests/BrowserGeolocationFallbackTests.swift
+@@ -20,10 +20,9 @@ final class BrowserGeolocationBridgeTests: XCTestCase {
+                     for: .location, origin: origin, in: fixture.page.spaceID
+                 )
+             case .originReset:
+-                fixture.page.permissionCenter.reset(
+-                    recordID: try XCTUnwrap(
+-                        fixture.page.permissionCenter.records(in: fixture.page.spaceID).first?.id
+-                    ))
++                let record = try XCTUnwrap(
++                    fixture.page.permissionCenter.records(in: fixture.page.spaceID).first)
++                _ = try fixture.browser.core.send(ResetSitePermission(recordID: record.id))
+             case .spaceReset:
+                 fixture.page.permissionCenter.reset(spaceID: fixture.page.spaceID)
+             }
 diff --git a/CrestTests/BrowserPagePoolTests.swift b/CrestTests/BrowserPagePoolTests.swift
 index 898de752..2a32e851 100644
 --- a/CrestTests/BrowserPagePoolTests.swift

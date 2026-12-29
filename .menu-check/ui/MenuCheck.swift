@@ -38,6 +38,15 @@ final class MenuCheck: XCTestCase {
             case "at":
                 let c = arg.split(separator: ",").map { Double($0)! }
                 app.coordinate(withNormalizedOffset: .init(dx: c[0], dy: c[1])).tap(); sleep(2)
+            case "home": XCUIDevice.shared.press(.home); sleep(4)
+            case "end": app.terminate(); sleep(1)
+            case "relaunch": app.launch(); sleep(8)
+            case "swipe": arg == "right" ? app.swipeRight() : app.swipeLeft(); sleep(2)
+            case "web":
+                let file = URL(fileURLWithPath: "/tmp/menu/web.log")
+                let texts = app.webViews.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label).filter { $0.hasPrefix("Page") || $0.hasPrefix("Entries") }
+                say("SHOWS \(arg): \(texts) asked \(((try? String(contentsOf: file, encoding: .utf8)) ?? "?").split(separator: "\n").map { $0.dropFirst(6) })")
+                try? Data().write(to: file)
             case "type": app.typeText(arg); sleep(1)
             case "wait": sleep(UInt32(arg)!)
             case "shot": try? XCUIScreen.main.screenshot().pngRepresentation.write(to: out.appendingPathComponent(arg + ".png"))

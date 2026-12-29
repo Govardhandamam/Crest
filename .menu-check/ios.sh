@@ -3,6 +3,7 @@ here="$PWD/.menu-check"; cd "$RUNNER_TEMP"; ditto -x -k MenuCheck.zip products
 xcrun simctl list runtimes | tail -4
 runtime=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and x["platform"]=="iOS"]; print(sorted(r,key=lambda x:[int(p) for p in x["version"].split(".")])[-1]["identifier"])')
 run=$(find products -name "*.xctestrun" | head -1); echo "$run"
+mkdir -p /tmp/menu; : > /tmp/menu/web.log; python3 "$here/server.py" /tmp/menu/web.log & sleep 1
 check() {
   dev=$(xcrun simctl create "$1" "$2" "$runtime"); xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" >/dev/null
   while read -r name steps; do [ -z "$name" ] && continue
