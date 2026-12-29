@@ -1580,6 +1580,39 @@ index 5d7eb9e5..cf11b6ff 100644
 +    /// engine that runs none.
 +    var extensionMenuAnswers: (any BrowserExtensionMenuAnswering)? { get }
  }
+diff --git a/CrestMac/App/Shell/BrowserMacWindow.swift b/CrestMac/App/Shell/BrowserMacWindow.swift
+index 8c09a8a6..2caeb626 100644
+--- a/CrestMac/App/Shell/BrowserMacWindow.swift
++++ b/CrestMac/App/Shell/BrowserMacWindow.swift
+@@ -44,6 +44,11 @@ final class BrowserMacWindow: NSWindow {
+     /// Both engines can request focus as a page appears. Refuse the covered
+     /// page before AppKit asks the palette's editor to resign.
+     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
++        let was = firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
++        let to = responder.map { String(describing: type(of: $0)) } ?? "nil"
++        defer {
++            FocusProbe.log("MFR \(was) -> \(to) = \(firstResponder.map { String(describing: type(of: $0)) } ?? "nil")", stack: true)
++        }
+         if let card = commandPaletteCard, card.window === self, !card.isAway,
+             BrowserWebHostView.isPageContent(responder)
+         {
+@@ -111,3 +116,16 @@ final class BrowserMacWindow: NSWindow {
+         super.swipe(with: event)
+     }
+ }
++
++@MainActor enum FocusProbe {
++    static func log(_ text: String, stack: Bool = false) {
++        var line = String(format: "%.3f ", ProcessInfo.processInfo.systemUptime) + text + "\n"
++        if stack {
++            line += Thread.callStackSymbols.dropFirst(2).prefix(14).map { "      " + String($0.dropFirst(4).prefix(150)) }.joined(separator: "\n") + "\n"
++        }
++        guard let data = line.data(using: .utf8), let file = FileHandle(forWritingAtPath: "/tmp/crest-focus.log") else { return }
++        file.seekToEndOfFile()
++        file.write(data)
++        try? file.close()
++    }
++}
 diff --git a/CrestMac/DesignSystem/Components/CoreAppKitMenu.swift b/CrestMac/DesignSystem/Components/CoreAppKitMenu.swift
 new file mode 100644
 index 00000000..335bdc18
@@ -1691,6 +1724,18 @@ index 00000000..335bdc18
 +        }
 +    }
 +}
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentPagerView.swift b/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentPagerView.swift
+index cc39b91e..72b81983 100644
+--- a/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentPagerView.swift
++++ b/CrestMac/Features/Browser/BrowserRootView/Components/Page/SpaceContentPagerView.swift
+@@ -336,6 +336,7 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+                 // A page off screen is hidden as well: on macOS 26, another
+                 // hosting view beside the selected page can take its clicks.
+                 host.isHidden = contentPresentation == .inactive || yieldsPlace(at: index)
++                if previous != contentPresentation { FocusProbe.log("HOST \(index) \(previous) -> \(contentPresentation) hidden=\(host.isHidden)") }
+                 if host.hostingView.rootView.content != root.content || previous != contentPresentation {
+                     if contentPresentation != .interactive,
+                         let responder = window?.firstResponder as? NSView, responder.isDescendant(of: host)
 diff --git a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCaptureTools.swift b/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCaptureTools.swift
 index ba1cdbdc..c2d8c136 100644
 --- a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCaptureTools.swift
@@ -1955,6 +2000,26 @@ index bae19834..8be0f2ae 100644
                      )
                  }
              }
+diff --git a/CrestMac/Features/Chrome/Components/BrowserPlatformCommandPaletteField.swift b/CrestMac/Features/Chrome/Components/BrowserPlatformCommandPaletteField.swift
+index 37ef7ccc..cdffaf6c 100644
+--- a/CrestMac/Features/Chrome/Components/BrowserPlatformCommandPaletteField.swift
++++ b/CrestMac/Features/Chrome/Components/BrowserPlatformCommandPaletteField.swift
+@@ -65,6 +65,7 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
+             field.stringValue = model.query
+         }
+         context.coordinator.refreshSuffix()
++        FocusProbe.log("UPDATE \(ObjectIdentifier(field).hashValue % 9973) enabled=\(context.environment.isEnabled) interactive=\(context.environment.spaceContentIsInteractive) onShow=\(context.environment.commandPaletteFocusesOnShow) focused=\(focused) had=\(field.wantsKeyboard) window=\(field.window != nil) hidden=\(field.isHiddenOrHasHiddenAncestor)")
+         field.wantsKeyboard = canFocus && (context.environment.commandPaletteFocusesOnShow || focused)
+     }
+ 
+@@ -90,6 +91,7 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
+         }
+ 
+         private func takeKeyboardIfNeeded() {
++            FocusProbe.log("TAKE wants=\(wantsKeyboard) window=\(window != nil) hidden=\(isHiddenOrHasHiddenAncestor)")
+             guard wantsKeyboard, let window else { return }
+             if currentEditor() == nil || window.firstResponder !== currentEditor() {
+                 guard window.makeFirstResponder(self) else { return }
 diff --git a/CrestMac/Features/Commands/Services/BrowserExtensionMenuAnswering.swift b/CrestMac/Features/Commands/Services/BrowserExtensionMenuAnswering.swift
 new file mode 100644
 index 00000000..763a85d4
