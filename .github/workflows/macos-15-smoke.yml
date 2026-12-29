@@ -1,68 +1,30 @@
 name: macOS 15 smoke
-on:
-  workflow_dispatch:
-    inputs:
-      build_run:
-        description: The run whose built apps to use, or empty to build them
-        default: ""
+on: workflow_dispatch
 permissions:
   contents: read
-  actions: read
 jobs:
-  build-mac:
-    name: build-mac ${{ matrix.version }}
-    if: inputs.build_run == ''
+  apps:
+    name: App tests ${{ matrix.app }} with 2154
     runs-on: blacksmith-6vcpu-macos-27
     continue-on-error: true
-    timeout-minutes: 60
-    outputs: { ok: "${{ steps.done.outputs.ok }}" }
+    timeout-minutes: 85
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - version: after
-            ref: 2427c4fa8729620eb681ca5155d3d726e724f6ab
+        app: [mac, ios]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ matrix.ref }}
+          ref: 381cb82a7b8067ba6668234f6cd4d48ed00255c2
+          fetch-depth: 0
           persist-credentials: false
-      - if: matrix.version == 'after'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          gh api "repos/${{ github.repository }}/contents/.command-check/slip.patch?ref=${{ github.sha }}" -H "Accept: application/vnd.github.raw" | git apply -v
+      - run: git -c user.name=test -c user.email=test@example.com merge -q --no-edit 2427c4fa8729620eb681ca5155d3d726e724f6ab
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: checks
+          sparse-checkout: .app-tests
+          persist-credentials: false
+      - run: rm -rf .app-tests && cp -R checks/.app-tests . && rm -rf checks
       - uses: ./.github/actions/prepare-apple-build
-      - run: mise run --skip-tools package:mac-core
-      - name: Build
-        timeout-minutes: 45
-        shell: bash
-        run: |
-          xcodebuild build -project Crest.xcodeproj -scheme CrestNativeCore -configuration Debug \
-            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 \
-            CREST_NATIVE_CORE_BUNDLE_IDENTIFIER=com.pauldavis.crest.smoke CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- \
-            DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS= > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
-          ditto -c -k --keepParent "$RUNNER_TEMP/dd/Build/Products/Debug/CrestNativeCore.app" "$RUNNER_TEMP/CrestSmoke.zip"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: "mac-${{ matrix.version }}", path: "${{ runner.temp }}/CrestSmoke.zip", retention-days: 3 }
-      - { id: done, run: 'echo ok=true >> "$GITHUB_OUTPUT"' }
-  mac:
-    name: mac check ${{ matrix.version }}
-    needs: build-mac
-    if: ${{ !cancelled() && (needs.build-mac.outputs.ok == 'true' || inputs.build_run != '') }}
-    runs-on: blacksmith-6vcpu-macos-26
-    continue-on-error: true
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        version: [before, after]
-    env:
-      VERSION: ${{ matrix.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: "mac-${{ matrix.version }}", path: "${{ runner.temp }}", run-id: "${{ matrix.version == 'before' && '52448957348' || inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
-      - run: bash .command-check/mac.sh
-        timeout-minutes: 20
+      - run: bash .app-tests/unit.sh ${{ matrix.app }}
+        timeout-minutes: 65
