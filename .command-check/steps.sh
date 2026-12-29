@@ -12,4 +12,5 @@ shot peek-went-forward
 key "close the Peek" 'keystroke "w" using command down' 3
 hold tab-back-after browser-back-control 0
 hold tab-forward-after browser-forward-control
+# A pass is the Peek's own page in both menus, and the tab where it was.
 shot end

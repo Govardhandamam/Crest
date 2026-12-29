@@ -49,8 +49,10 @@ case "hold":
     if let v = get(hit, "AXPosition") { AXValueGetValue(v as! AXValue, .cgPoint, &p) }
     if let v = get(hit, "AXSize") { AXValueGetValue(v as! AXValue, .cgSize, &z) }
     let c = CGPoint(x: p.x + z.width / 2, y: p.y + z.height / 2)
-    func post(_ t: CGEventType, _ at: CGPoint) { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(120000) }
-    print("holding", a[3], c, "enabled", get(hit, "AXEnabled") as? Bool ?? false)
+    // Crest times each press once, by its number, as a real mouse gives it.
+    let number = Int64(Date().timeIntervalSince1970) % 30_000 + 1
+    func post(_ t: CGEventType, _ at: CGPoint) { let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at, mouseButton: .left); e?.setIntegerValueField(.mouseEventNumber, value: number); e?.post(tap: .cghidEventTap); usleep(120000) }
+    print("press", number, "holding", a[3], c, "enabled", get(hit, "AXEnabled") as? Bool ?? false)
     post(.mouseMoved, c); post(.leftMouseDown, c); usleep(1_800_000)
     var rows: [AXUIElement] = []
     for dy in stride(from: 6.0, through: 60.0, by: 6.0) where rows.isEmpty {
@@ -69,7 +71,7 @@ case "hold":
         post(.leftMouseDragged, CGPoint(x: t.x, y: t.y - 4)); post(.leftMouseDragged, t); usleep(300000); post(.leftMouseUp, t)
     } else {
         post(.leftMouseUp, c); usleep(300000)
-        for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap) }
+        if !rows.isEmpty { for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap) } }
     }
 case "check":
     var boxes: [AXUIElement] = []
