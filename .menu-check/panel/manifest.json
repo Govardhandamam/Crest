@@ -1,0 +1,1 @@
+{"manifest_version": 3, "name": "Panel Test", "version": "1.0", "action": {"default_title": "Panel Test"}, "side_panel": {"default_path": "panel.html"}, "permissions": ["sidePanel"], "options_page": "panel.html"}

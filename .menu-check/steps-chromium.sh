@@ -1,17 +1,11 @@
 E=ddkjiahejlhfcafbddmgiahcphecmpfh
-launch ext
-page "https://chromewebstore.google.com/detail/ublock-origin-lite/$E" 12
-click "Site Controls"; click "Install Extension…"; sleep 4; click "Add Extension"; sleep 12; click "Done"; sleep 1
-fresh() { page "https://example.com/"; click "Site Controls"; sleep 1; rclick "extension-action-$E"; }
-fresh; menu a; shot menu; row "Unpin from Toolbar"; sleep 1; state unpinned; shot unpinned
-rclick "extension-action-$E"; menu b; row "Pin to Toolbar"; sleep 1; state pinned; key 'key code 53'
-rclick "pinned-extension-action-$E"; menu strip; shot strip; row "Extension Settings…"; sleep 5; state options; shot options
-rclick "pinned-extension-action-$E"; row "Manage Extension…"; sleep 5; state details; shot details
-fresh; row "Manage Extensions…"; sleep 5; state manage; shot manage
-fresh; row "View on Chrome Web Store"; sleep 9; state store
-click "Show Spaces"; sleep 1; key 'key code 53'
-fresh; click "site-control-extensions"; sleep 2; ./ax "$pid" dump | grep -i ublock | head -4; shot list; key 'key code 53'; key 'key code 53'
-key 'keystroke "n" using {command down, option down}'; sleep 3; state quick; key 'keystroke "w" using command down'; sleep 2
-fresh; row "Disable Extension"; sleep 3; state disabled; shot disabled
-rclick "pinned-extension-action-$E"; menu off; shot off; row "Enable Extension"; sleep 3; state enabled
-fresh; row "Remove Extension…"; sleep 3; state ask; shot ask; click "Remove from Work"; sleep 4; state removed; shot removed
+esc() { key 'key code 53'; key 'key code 53'; sleep 1; }
+install() { page "https://chromewebstore.google.com/detail/ublock-origin-lite/$E" 12; click "Site Controls"; click "Install Extension…"; sleep 4; click "Add Extension"; sleep 12; click "Done"; sleep 1; page "https://example.com/"; }
+launch strip; install; esc
+rclick "pinned-extension-action-$E"; menu strip; shot strip; row "Extension Settings…"; sleep 6; state options; shot options
+rclick "pinned-extension-action-$E"; row "Manage Extension…"; sleep 6; state details; shot details
+rclick "pinned-extension-action-$E"; row "Remove Extension…"; sleep 3; state ask; shot ask; click "Remove from Work"; sleep 4; state removed; shot removed
+launch quick; install
+key 'keystroke "n" using {command down, option down}'; sleep 3; key 'keystroke "example.com"'; key 'key code 36'; sleep 8; shot quick; click "Site Controls"; sleep 2; shot quick-controls; rclick "extension-action-$E"; menu quick; shot quick-menu; row "Unpin from Toolbar"; sleep 2; state quick-unpinned; rclick "extension-action-$E"; row "Manage Extension…"; sleep 5; state quick-manage; shot quick-manage
+flags="--load-extension=$here/panel --disable-features=DisableLoadExtensionCommandLineSwitch"
+launch panel; page "https://example.com/"; click "Site Controls"; ./ax "$pid" dump | grep -i "panel test\|extension-action"; shot panel; id=$(./ax "$pid" dump | grep -o "[^-]extension-action-[a-p]*" | head -1 | cut -c2-); echo "ID $id"; rclick "$id"; menu panel; row "Open Side Panel"; sleep 4; state panel; shot panel-open
