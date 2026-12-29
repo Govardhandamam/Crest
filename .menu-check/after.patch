@@ -8895,6 +8895,23 @@ index fe67c7dc..960b7c07 100644
      }
  
      func register(_ pool: BrowserPagePool) {
+diff --git a/CrestMac/Infrastructure/Pages/EngineEvents/BrowserPageFaviconFetched.swift b/CrestMac/Infrastructure/Pages/EngineEvents/BrowserPageFaviconFetched.swift
+index 23889e2d..1249e5c0 100644
+--- a/CrestMac/Infrastructure/Pages/EngineEvents/BrowserPageFaviconFetched.swift
++++ b/CrestMac/Infrastructure/Pages/EngineEvents/BrowserPageFaviconFetched.swift
+@@ -12,9 +12,9 @@ struct BrowserPageFaviconFetched: BrowserPageEngineEvent {
+ 
+     func apply(to page: BrowserPage) {
+         if let source {
+-            guard let url = page.pageEngine.currentURL,
+-                SamePage.restoresArchivedState(archivedURL: source, tabURL: url)
+-            else { return }
++            let shown = page.pageEngine.currentURL?.absoluteString ?? ""
++            let match = try? CrestCore.answer(SamePage(first: source.absoluteString, second: shown))
++            guard match?.isSamePage == true else { return }
+         }
+         page.faviconData = data
+     }
 diff --git a/CrestMac/Infrastructure/WebKit/BrowserPageRuntimeStore.swift b/CrestMac/Infrastructure/WebKit/BrowserPageRuntimeStore.swift
 index 1018b5cd..3b46cac2 100644
 --- a/CrestMac/Infrastructure/WebKit/BrowserPageRuntimeStore.swift
@@ -9315,6 +9332,19 @@ index 9069b249..18305c8c 100644
              ending
          } label: {
              Label {
+diff --git a/CrestMobile/Features/Browser/MobileBrowserRootView/Models/MobileBrowserRootModel.swift b/CrestMobile/Features/Browser/MobileBrowserRootView/Models/MobileBrowserRootModel.swift
+index e16df1d6..b7a77409 100644
+--- a/CrestMobile/Features/Browser/MobileBrowserRootView/Models/MobileBrowserRootModel.swift
++++ b/CrestMobile/Features/Browser/MobileBrowserRootView/Models/MobileBrowserRootModel.swift
+@@ -150,7 +150,7 @@ extension MobileBrowserRootModel {
+         return browser.shownSpace != nil && !selectedSpaceIsLocked
+     }
+ 
+-    /// Releases moved pages and discards archived state for removed tabs.
++    /// Releases the pages of moved and removed tabs.
+     func reconcileResidentPages() {
+         pages.reconcile()
+     }
 diff --git a/CrestMobile/Features/Chrome/Components/BrowserNavigationHistoryMenu.swift b/CrestMobile/Features/Chrome/Components/BrowserNavigationHistoryMenu.swift
 index 70aded5d..ed809035 100644
 --- a/CrestMobile/Features/Chrome/Components/BrowserNavigationHistoryMenu.swift
@@ -13272,6 +13302,20 @@ index 775f71dc..a0dd771c 100644
      }
  }
  
+diff --git a/CrestShared/Features/Browser/Models/BrowserWindowRootModel.swift b/CrestShared/Features/Browser/Models/BrowserWindowRootModel.swift
+index 86f87c2d..c08a397a 100644
+--- a/CrestShared/Features/Browser/Models/BrowserWindowRootModel.swift
++++ b/CrestShared/Features/Browser/Models/BrowserWindowRootModel.swift
+@@ -43,9 +43,6 @@ extension BrowserWindowRootModel {
+     }
+ 
+     func relockProtectedSpaces(_ spaceIDs: Set<UUID>) {
+-        // The Space itself, not just its ID: relocking has to reach the
+-        // profile its archived tab state is filed under, and that state
+-        // outlives the resident pages an ID alone can find.
+         for space in browser.spaceModels where spaceIDs.contains(space.id) {
+             pages.relockProtectedSpace(space)
+             browser.libraryLists.clear(for: space.id)
 diff --git a/CrestShared/Features/Onboarding/BrowserManualSetupView/Models/BrowserManualSetupModel/BrowserManualSetupModel.swift b/CrestShared/Features/Onboarding/BrowserManualSetupView/Models/BrowserManualSetupModel/BrowserManualSetupModel.swift
 index 01291b08..66fbf210 100644
 --- a/CrestShared/Features/Onboarding/BrowserManualSetupView/Models/BrowserManualSetupModel/BrowserManualSetupModel.swift
@@ -17660,7 +17704,7 @@ index 0f0909ef..75652f09 100644
              // deletion finishes only once each has.
              let erased = await core.deleteData(
 diff --git a/CrestShared/Infrastructure/Pages/BrowserPageOwner.swift b/CrestShared/Infrastructure/Pages/BrowserPageOwner.swift
-index 74162924..fadfbd94 100644
+index 74162924..a5f311da 100644
 --- a/CrestShared/Infrastructure/Pages/BrowserPageOwner.swift
 +++ b/CrestShared/Infrastructure/Pages/BrowserPageOwner.swift
 @@ -5,7 +5,7 @@ import Foundation
@@ -17711,7 +17755,7 @@ index 74162924..fadfbd94 100644
  
      /// The Peek the tab `assignment` names shows on its icon in this window.
      func tabPeek(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabPeek?
-@@ -93,36 +99,113 @@ extension BrowserPageOwner {
+@@ -93,36 +99,114 @@ extension BrowserPageOwner {
          @MainActor (URL, UUID, Bool) -> BrowserModifiedLinkRegistration?
  }
  
@@ -17746,7 +17790,8 @@ index 74162924..fadfbd94 100644
  
 +    private func pageOpened(_ opened: PageOpened) {
 +        let page = opened.page
-+        guard browser.isOpen(as: page.windowID), page.workspaceID == browser.window.workspaceID,
++        guard let windowID = page.windowID, browser.isOpen(as: windowID),
++            page.workspaceID == browser.window.workspaceID,
 +            let tabID = page.tabID, let space = browser.spaceModel(page.spaceID), let tab = space.shownTab(tabID),
 +            host.page(for: tabID)?.corePage.id != page.id, hostedPage(for: tab, in: space) != nil
 +        else { return }
@@ -17842,7 +17887,7 @@ index 74162924..fadfbd94 100644
      private func pagePutAway(_ putAway: TabPagePutAway) {
          guard browser.isOpen(as: putAway.windowID), putAway.workspaceID == browser.window.workspaceID,
              let space = browser.spaceModel(putAway.spaceID)
-@@ -132,26 +215,23 @@ extension BrowserPageOwner {
+@@ -132,26 +216,23 @@ extension BrowserPageOwner {
              _ = host.closeDurablePage(tab, discardState: !putAway.keepsState)
          }
          releasePeeks(over: tab)
@@ -17877,7 +17922,7 @@ index 74162924..fadfbd94 100644
      }
  
      /// Tells the window's sidebar about the tabs a command of this window
-@@ -308,10 +388,6 @@ extension BrowserPageOwner {
+@@ -308,10 +389,6 @@ extension BrowserPageOwner {
          host.page(matching: assignment)?.siteThemeIconAccent
      }
  
@@ -17888,7 +17933,7 @@ index 74162924..fadfbd94 100644
      func unloadPage(for tabID: UUID) {
          host.unloadPage(for: tabID)
      }
-@@ -342,19 +418,11 @@ extension BrowserPageOwner {
+@@ -342,19 +419,11 @@ extension BrowserPageOwner {
          host.relieveMemoryPressure(level, presenting: Array(presentedTabIDsAcrossWindows))
      }
  
@@ -17908,7 +17953,7 @@ index 74162924..fadfbd94 100644
  }
  
  // MARK: - Transient leases
-@@ -387,8 +455,6 @@ extension BrowserPageOwner {
+@@ -387,8 +456,6 @@ extension BrowserPageOwner {
  extension BrowserPageOwner {
      var canGoBack: Bool { activePage?.live.canGoBack == true }
      var canGoForward: Bool { activePage?.live.canGoForward == true }
@@ -17917,7 +17962,7 @@ index 74162924..fadfbd94 100644
  
      var pageZoomLabel: String {
          (activePage?.pageZoom ?? 1).pageZoomPercentage
-@@ -396,8 +462,6 @@ extension BrowserPageOwner {
+@@ -396,8 +463,6 @@ extension BrowserPageOwner {
  
      func goBack() { activePage?.goBack() }
      func goForward() { activePage?.goForward() }
@@ -17926,7 +17971,7 @@ index 74162924..fadfbd94 100644
  
      /// Gives every page the host keeps the new default zoom.
      func defaultPageZoomDidChange(to zoom: CGFloat) {
-@@ -431,9 +495,6 @@ extension BrowserPageOwner {
+@@ -431,9 +496,6 @@ extension BrowserPageOwner {
  
      /// Hides a protected Space without unloading its tabs. Unlocking can reuse
      /// the same pages, including scroll position and unsaved form state.
@@ -17936,7 +17981,7 @@ index 74162924..fadfbd94 100644
      func relockProtectedSpace(_ space: SpaceModel) {
          guard space.settings.requiresAuthentication else { return }
          // A page's questions go with it.
-@@ -446,6 +507,5 @@ extension BrowserPageOwner {
+@@ -446,6 +508,5 @@ extension BrowserPageOwner {
          {
              deactivatePagePresentation()
          }
@@ -18212,6 +18257,34 @@ index 00000000..6fc05a4a
 +        defaults.removeObject(forKey: key)
 +    }
 +}
+diff --git a/CrestShared/Infrastructure/Tabs/SamePage+ArchivedState.swift b/CrestShared/Infrastructure/Tabs/SamePage+ArchivedState.swift
+deleted file mode 100644
+index a5ef90c0..00000000
+--- a/CrestShared/Infrastructure/Tabs/SamePage+ArchivedState.swift
++++ /dev/null
+@@ -1,22 +0,0 @@
+-import Dispatch
+-import Foundation
+-
+-/// Whether an archived state still describes the tab it was archived for.
+-///
+-/// A tab's URL is kept in step with its page, so an archived URL that no longer
+-/// matches means the tab was pointed somewhere else while it had no web view —
+-/// by the address bar, by an extension, or by a synchronized change from another
+-/// device. The tab's own URL wins in that case: restoring would quietly navigate
+-/// the user back to where they used to be.
+-extension SamePage {
+-    // MARK: - Actions - Answer
+-
+-    static func restoresArchivedState(archivedURL: URL?, tabURL: URL) -> Bool {
+-        guard let archivedURL else { return false }
+-        if archivedURL == tabURL { return true }
+-        // Only the fragment may drift: WebKit restores the exact scroll and
+-        // in-page position anyway, so an anchor difference is not a mismatch.
+-        let match = try? CrestCore.answer(SamePage(first: archivedURL.absoluteString, second: tabURL.absoluteString))
+-        return match?.isSamePage == true
+-    }
+-}
 diff --git a/CrestShared/Infrastructure/Tabs/SavedTabState.swift b/CrestShared/Infrastructure/Tabs/SavedTabState.swift
 new file mode 100644
 index 00000000..50f9599e
@@ -19398,6 +19471,28 @@ index 00000000..a43746d9
 +        XCTAssertEqual(webView.url, url)
 +    }
 +}
+diff --git a/Documentation/ARCHITECTURE.md b/Documentation/ARCHITECTURE.md
+index dc414c49..896f8c4b 100644
+--- a/Documentation/ARCHITECTURE.md
++++ b/Documentation/ARCHITECTURE.md
+@@ -54,7 +54,7 @@ Space deletion is coordinated across browser state, website data, credentials, s
+ 
+ Local state is durable first. CloudKit synchronizes portable Space, tab, history, and preference records while secrets remain in the Keychain. Ordered collections use fractional positions so independent devices can insert and reorder without renumbering every record. Merge behavior is deterministic, and deletion wins through tombstones.
+ 
+-Where the core opens and releases tabs' pages itself, on Windows and Linux, it also keeps each tab's Back and Forward history in a file of its own beside the library (`TabHistories`). Those files stay on the device, are never part of the library, its recovery copy or sync, and go when their tab does. A file and its tab's address reach the disk apart, so a history that Crest was ended in the middle of saving follows the address its tab shows. On Apple platforms the apps keep tab state themselves (`BrowserTabStateArchive`).
++The core opens and releases tabs' pages on every platform, and keeps each tab's Back and Forward history in a file of its own beside the library (`TabHistories`). Those files stay on the device, are never part of the library, its recovery copy or sync, and go when their tab does. A file and its tab's address reach the disk apart, so a history that Crest was ended in the middle of saving follows the address its tab shows. The Apple apps kept tab state themselves before, and hand what they kept to the core at the first launch after (`SavedTabStates`).
+ 
+ Crest can import browser bookmarks and sessions, and its portable archive format keeps migration separate from live CloudKit records. Archive readers validate identifiers and relationships before applying imported state.
+ 
+@@ -110,7 +110,7 @@ The core decides navigation, download, content-blocking, authentication, permiss
+ 
+ `BrowserReaderModeSession` owns request cancellation and document changes through a document adapter; Reader is WebKit-only. `BrowserCredentialSession` shares origin validation and filling on both engines: WebKit pages deliver its content bridge through their own user content controller, and Chromium pages through the engine port's `BrowserPageContentScripting`, which runs Crest's bridges in an isolated world the page cannot reach. Each page's live state, its address and the one it is heading to, title, loading, back and forward availability, security, failure and media activity, lives in the core's `Pages`: the engine reports a `PageSnapshot` at most once per turn through `EnginePageReporter`, and views read the page's `PageStateModel` from `CoreState.pages`. Progress, find, hovered links, fullscreen and zoom stay on the page as presentation. An address the person types or chooses, and a page's first load, go through the core's `Navigate`, which resolves it by the Space's search rules and asks the page's engine to load it.
+ 
+-Shared page operations own common navigation and media behavior. `BrowserPageContentRuleSession` tracks only Crest's WebKit content rules, and `BrowserTabStateCoordinator` owns archive eligibility and pending copies without retaining pages. Platform stores apply a shared reconciliation plan and retain their own presentation and memory-pressure policies. On macOS, each `BrowserTabRuntime` owns one live page. Releasing the tab releases that page and its native history.
++Shared page operations own common navigation and media behavior. `BrowserPageContentRuleSession` tracks only Crest's WebKit content rules. The core opens the page of each card a window presents, and `BrowserPageOwner` hosts each one as it opens and lets it go when the core does. Platform stores retain their own presentation and memory-pressure policies. On macOS, each `BrowserTabRuntime` owns one live page. Releasing the tab releases that page and its native history.
+ 
+ ## Platform shape
+ 
 diff --git a/Documentation/ReleaseNotes/changes/developer-menus-from-the-core.json b/Documentation/ReleaseNotes/changes/developer-menus-from-the-core.json
 new file mode 100644
 index 00000000..957d69dd
@@ -19516,6 +19611,22 @@ index 00000000..79c0509f
 +        "mac",
 +        "ios"
 +      ]
++    }
++  ]
++}
+diff --git a/Documentation/ReleaseNotes/changes/tab-history-kept-as-you-browse.json b/Documentation/ReleaseNotes/changes/tab-history-kept-as-you-browse.json
+new file mode 100644
+index 00000000..1c9ffe8b
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/tab-history-kept-as-you-browse.json
+@@ -0,0 +1,10 @@
++{
++  "entries": [
++    {
++      "id": "tab-history-kept-as-you-browse",
++      "category": "improved",
++      "message": "Tabs keep their Back and Forward history as you browse, so it is still there after Crest ends unexpectedly.",
++      "platforms": ["mac", "ios"]
 +    }
 +  ]
 +}
