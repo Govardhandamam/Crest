@@ -124,6 +124,14 @@ launch numbers; settings; click "Shortcuts"; sleep 2; ./pointer click 1100 173; 
 launch rows; page1; rclick "Page a2"; menu tab; shot tab-menu; key 'key code 53'; rclick "Build the Browser"; menu folder; shot folder-menu; key 'key code 53'; at=$(./ax "$pid" find "Page a2" | tail -1); ./pointer right $at; sleep 2; menu pagebody; key 'key code 53'
 click "Site Controls"; sleep 2; state controls; shot controls; key 'key code 53'; key 'keystroke "t" using command down'; sleep 2; key 'keystroke ">"'; sleep 2; state commands; shot commands
 ;;
+f*)
+export SHOWCASE=1
+said() { echo "FOCUS $VERSION $1: $(./ax "$pid" state | grep -E "FOCUSED|TextField Command" | tr -s ' ' | tr '\n' ';')"; }
+for n in 1 2 3 4 5 6 7; do launch "focus$n"; page1; front; sleep 1
+  ./ax "$pid" press "Spaces > Select Space 2" >/dev/null; sleep 4; said "$n first"; key 'keystroke "zz"'; sleep 1; said "$n typed"; [ $n = 1 ] && shot "focus-$PART"
+  for m in 1 2; do key 'key code 53'; ./ax "$pid" press "Spaces > Select Space 1" >/dev/null; sleep 3; said "$n back$m"; ./ax "$pid" press "Spaces > Select Space 2" >/dev/null; sleep 4; said "$n again$m"; done
+done
+;;
 k*)
 export SHOWCASE=1
 launch list; page1; front; ./ax "$pid" bar | grep "^  \[on \] [^>]" | sed -E 's/^  \[on \] (.*) \| [^|]*$/\1/' | grep -vE "Quit|^Edit > (Emoji|Start Dict|AutoFill|Substit|Transf|Speech|Spelling)|^Window > (Move|Fill|Center|Full|Zoom|Minimize|Bring|Remove)|^Help|^Crest > (Hide|Show All)" | sort -u > items.txt
