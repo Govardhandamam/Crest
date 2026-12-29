@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "keyboard-commands-act-on-the-peek",
+    "development": "tab-history-own-writer",
     "nightly": "desktop-corners-follow-setting"
   }
 }
