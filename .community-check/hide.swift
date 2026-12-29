@@ -31,6 +31,7 @@ let mode = CommandLine.arguments[1], source = Int32(CommandLine.arguments[2])!
         guard let front = l.first(where: { $0.1 == source }) else { return say("no source window") }
         let over = Set(l.prefix { $0.0 != front.0 }.map(\.0))
         var last: NSWindow?
+        if mode == "next" { var above = front.0; for w in own where over.contains(w.windowNumber) { w.order(.below, relativeTo: above); above = w.windowNumber }; return say("\(what) placed, list \(names(listed()))") }
         for w in own.reversed() where over.contains(w.windowNumber) || mode == "all" { w.order(.below, relativeTo: front.0) }
         if mode == "chain" { for w in own { if let last { w.order(.below, relativeTo: last.windowNumber) }; last = w } }
         say("\(what) placed, list \(names(listed()))")

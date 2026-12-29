@@ -8,5 +8,5 @@ probe() { set -- "$1" "${2:-}"; mode=$1; b="$PWD/Probe-$mode.app"; mkdir -p "$b/
   osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $src) to true"; sleep 1.5
   if [ "$2" = show ]; then osascript -e "tell application \"System Events\" to set visible of (first process whose unix id is $p) to true"; sleep 2; fi
   open -a "$b" "probehide:x"; sleep 4; cat "$mode$2.log"; ./pointer windows | awk -v p=$p -v s=$src '$2==p||$2==s' | cut -c1-200; kill $p; sleep 1; }
-probe crest; probe chain; probe all; probe none
+for i in a b c d; do probe next $i; done; for i in a b c; do probe crest $i; done; probe next show
 kill $src; exit 0
