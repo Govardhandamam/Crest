@@ -85,15 +85,14 @@ jobs:
   every-pr:
     name: As a pull request ${{ matrix.app }} ${{ matrix.version }}
     if: inputs.only == 'every-pr'
-    runs-on: xcode-27
+    runs-on: blacksmith-6vcpu-macos-27
     continue-on-error: true
     timeout-minutes: 85
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { app: mac, version: "updated", ref: 42a1cae033f64268f9352bf6a14dac4ff02bd136 }
-          - { app: ios, version: "updated", ref: 42a1cae033f64268f9352bf6a14dac4ff02bd136 }
+          - { app: ios, version: "updated", ref: 0c79f934e6778473f28bbfac65f3be22d4dde68b }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,6 +105,7 @@ jobs:
           persist-credentials: false
       - run: rm -rf .app-tests && cp -R checks/.app-tests . && rm -rf checks && git apply .app-tests/every-pr.patch
       - uses: ./.github/actions/prepare-apple-build
+      - uses: ./.github/actions/check-sources
       - run: bash .app-tests/every-pr.sh ${{ matrix.app }}
         timeout-minutes: 65
   apps-release:

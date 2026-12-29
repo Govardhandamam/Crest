@@ -1,6 +1,6 @@
 diff --git a/.config/mise/tasks/ci/app-tests.py b/.config/mise/tasks/ci/app-tests.py
 new file mode 100755
-index 0000000..d551b06
+index 00000000..d551b06c
 --- /dev/null
 +++ b/.config/mise/tasks/ci/app-tests.py
 @@ -0,0 +1,124 @@
@@ -129,7 +129,7 @@ index 0000000..d551b06
 +if __name__ == "__main__":
 +    sys.exit(main())
 diff --git a/.config/mise/tasks/ci/changed-areas.py b/.config/mise/tasks/ci/changed-areas.py
-index 717e5b2..48b2e89 100755
+index 717e5b24..48b2e890 100755
 --- a/.config/mise/tasks/ci/changed-areas.py
 +++ b/.config/mise/tasks/ci/changed-areas.py
 @@ -87,7 +87,8 @@ TESTS = (
@@ -143,7 +143,7 @@ index 717e5b2..48b2e89 100755
  
  
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
-index 3fd4c0f..3ed2478 100644
+index 3fd4c0f0..a3aee2d6 100644
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
 @@ -299,10 +299,9 @@ jobs:
@@ -173,7 +173,17 @@ index 3fd4c0f..3ed2478 100644
        - name: Remove generated build data
          if: always()
          run: find "$RUNNER_TEMP/crest-build-derived-data" -depth -delete 2>/dev/null || true
-@@ -338,8 +343,8 @@ jobs:
+@@ -323,7 +328,8 @@ jobs:
+     name: Build iOS
+     needs: changes
+     if: needs.changes.outputs.ios == 'true'
+-    runs-on: xcode-27
++    # The Simulator is too slow for the app tests on a GitHub Mac's three cores.
++    runs-on: blacksmith-6vcpu-macos-27
+     timeout-minutes: 60
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+@@ -338,8 +344,8 @@ jobs:
        - uses: ./.github/actions/check-sources
          if: needs.changes.outputs.mac != 'true'
  
@@ -184,7 +194,7 @@ index 3fd4c0f..3ed2478 100644
        - name: Build iOS and its tests
          run: |
            xcodebuild build-for-testing \
-@@ -352,6 +357,12 @@ jobs:
+@@ -352,6 +358,12 @@ jobs:
              ENABLE_TESTABILITY=YES \
              'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CREST_TEST_FIXTURES'
  
@@ -197,124 +207,8 @@ index 3fd4c0f..3ed2478 100644
        - name: Remove generated build data
          if: always()
          run: find "$RUNNER_TEMP/crest-build-derived-data" -depth -delete 2>/dev/null || true
-diff --git a/CrestMobileTests/MobileBrowserInteropTests.swift b/CrestMobileTests/MobileBrowserInteropTests.swift
-index 42085c8..306c544 100644
---- a/CrestMobileTests/MobileBrowserInteropTests.swift
-+++ b/CrestMobileTests/MobileBrowserInteropTests.swift
-@@ -36,6 +36,7 @@ final class MobileBrowserInteropTests: XCTestCase {
-             origin: sourceOrigin,
-             in: privateSpace.id
-         )
-+        try browser.showFirstTab()
-         pages.select()
-         let page = try XCTUnwrap(pages.activePage)
-         defer {
-@@ -133,13 +134,17 @@ final class MobileBrowserInteropTests: XCTestCase {
-         }
-         // While this navigation becomes a download, the web view's URL is
-         // already the file's; the page's site still owns the choice.
--        page.webView.load(URLRequest(url: fileURL))
--
--        // In the Simulator WebKit takes four to five seconds to hand a
--        // navigation to another site over as a download.
-+        // In the Simulator WebKit at times ends the navigation and never hands
-+        // the download over, in a plain web view too, so the test asks again.
-         let center = downloads.center
--        try await waitUntil(timeout: .seconds(15)) {
--            center.items.contains { $0.phase != .preparing }
-+        let clock = ContinuousClock()
-+        var nextLoad = clock.now
-+        try await waitUntil(timeout: .seconds(45)) {
-+            if center.items.isEmpty, clock.now >= nextLoad {
-+                page.webView.load(URLRequest(url: fileURL))
-+                nextLoad = clock.now.advanced(by: .seconds(10))
-+            }
-+            return center.items.contains { $0.phase != .preparing }
-         }
-         XCTAssertEqual(center.items.first?.phase, .blockedAutomaticDownload)
-         await Self.removeDataStore(profileID)
-diff --git a/CrestMobileTests/MobileBrowserNavigationTests.swift b/CrestMobileTests/MobileBrowserNavigationTests.swift
-index dc7a009..45eff05 100644
---- a/CrestMobileTests/MobileBrowserNavigationTests.swift
-+++ b/CrestMobileTests/MobileBrowserNavigationTests.swift
-@@ -8,7 +8,7 @@ import XCTest
- @MainActor
- final class MobileBrowserNavigationTests: XCTestCase {
- 
--    func testLockedCompactDetailNeverAutomaticallyRestoresItsPage() throws {
-+    func testLockedCompactDetailNeverAutomaticallyRestoresItsPage() async throws {
-         var locked = makeSpace(index: 195)
-         let tab = TabState.Seed(title: "Protected", url: URL(string: "about:blank"), placement: .current)
-         locked.tabs = [tab]
-@@ -19,6 +19,8 @@ final class MobileBrowserNavigationTests: XCTestCase {
-             tabs: shownTabs(in: [locked])
-         )
-         let pages = MobileBrowserPageStore(browser: browser, usesEphemeralWebsiteDataStores: true)
-+        // The window shows a web page once the content rules are ready.
-+        await pages.prepareContentBlocking()
-         let access = BrowserSpaceAccessController()
-         let detail = MobileBrowserDetailView(
-             browser: browser, pages: pages, spaceAccess: access,
-@@ -45,13 +47,12 @@ final class MobileBrowserNavigationTests: XCTestCase {
-         browser.unlockForTesting(locked)
-         browser.updateSpaceAccessPolicy(.open, in: locked.id)
-         window.layoutIfNeeded()
--        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
--        XCTAssertEqual(pages.activePage?.tabID, tab.id)
-+        try await waitUntil { pages.activePage?.tabID == tab.id }
- 
-         browser.updateSpaceAccessPolicy(.deviceOwnerAuthentication, in: locked.id)
-         pages.relockProtectedSpace(try XCTUnwrap(browser.shownSpace))
-         window.layoutIfNeeded()
--        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-+        try await Task.sleep(for: .milliseconds(100))
-         XCTAssertNil(pages.activePage)
-         XCTAssertTrue(pages.containsResidentPage(for: tab.id))
-         XCTAssertNil(firstWebHostView(in: window))
-@@ -67,6 +68,7 @@ final class MobileBrowserNavigationTests: XCTestCase {
-             workspaceKind: .private,
-             usesEphemeralWebsiteDataStores: true
-         )
-+        try browser.showFirstTab()
-         pages.select()
-         let privateStore = try XCTUnwrap(pages.activePage).webView.configuration.websiteDataStore
- 
-@@ -169,12 +171,15 @@ final class MobileBrowserNavigationTests: XCTestCase {
-             usesEphemeralWebsiteDataStores: false
-         )
-         // Another window of the same workspace, which keeps pages of its own.
-+        let secondaryBrowser = primaryBrowser.makeWindowStore()
-         let secondaryPages = MobileBrowserPageStore(
--            browser: primaryBrowser.makeWindowStore(),
-+            browser: secondaryBrowser,
-             usesEphemeralWebsiteDataStores: true
-         )
-         let registry = MobileBrowserPageStoreRegistry(primary: primaryPages)
-         registry.register(secondaryPages)
-+        try primaryBrowser.showFirstTab()
-+        try secondaryBrowser.showFirstTab()
-         primaryPages.present(space: space.id)
-         secondaryPages.present(space: space.id)
-         XCTAssertFalse(
-diff --git a/CrestMobileTests/Support/BrowserStore+ShowingFirstTab.swift b/CrestMobileTests/Support/BrowserStore+ShowingFirstTab.swift
-new file mode 100644
-index 0000000..8beb10f
---- /dev/null
-+++ b/CrestMobileTests/Support/BrowserStore+ShowingFirstTab.swift
-@@ -0,0 +1,11 @@
-+import XCTest
-+
-+@testable import CrestMobile
-+
-+extension BrowserStore {
-+    /// Shows the first tab of the shown Space, as a person who picks it does.
-+    /// A new window on an iPhone or iPad opens on the Start Page.
-+    func showFirstTab() throws {
-+        selectTab(try XCTUnwrap(shownSpace?.tabs.models.first?.id))
-+    }
-+}
 diff --git a/CrestShared/Infrastructure/Credentials/CredentialContentBridge.swift b/CrestShared/Infrastructure/Credentials/CredentialContentBridge.swift
-index f0f2dc0..2f93e32 100644
+index f0f2dc03..2f93e327 100644
 --- a/CrestShared/Infrastructure/Credentials/CredentialContentBridge.swift
 +++ b/CrestShared/Infrastructure/Credentials/CredentialContentBridge.swift
 @@ -9,7 +9,8 @@ enum BrowserCredentialContentBridge {
@@ -327,68 +221,8 @@ index f0f2dc0..2f93e32 100644
          static let source: String = ContentBridge.credentials.script(includeTestingHooks: true).source
      #else
          static let source: String = ContentBridge.credentials.script(includeTestingHooks: false).source
-diff --git a/CrestTests/BrowserDurableTabCloseTests.swift b/CrestTests/BrowserDurableTabCloseTests.swift
-index 13df18a..1adaa2a 100644
---- a/CrestTests/BrowserDurableTabCloseTests.swift
-+++ b/CrestTests/BrowserDurableTabCloseTests.swift
-@@ -32,8 +32,9 @@ final class BrowserDurableTabCloseTests: XCTestCase {
-         XCTAssertTrue(closed.archive.contains(tabID: shown.id))
-     }
- 
--    /// Clear Other Tabs keeps the shown tab open and Clear All Tabs takes it too.
--    func testOnlyClearAllTabsTakesTheShownTab() throws {
-+    /// Clear Other Tabs keeps the shown tab open and Clear All Tabs takes it too,
-+    /// once its page agreed to close.
-+    func testOnlyClearAllTabsTakesTheShownTab() async throws {
-         let context = try makeContext(placement: .current)
-         let browser = context.browser
-         let (actions, performer) = commands(in: browser, chrome: BrowserChromeState())
-@@ -47,7 +48,7 @@ final class BrowserDurableTabCloseTests: XCTestCase {
- 
-         actions.perform(.clearAllTabs)
- 
--        XCTAssertTrue(try XCTUnwrap(browser.shownSpace).archive.contains(tabID: context.tab.id))
-+        try await waitUntil { browser.shownSpace?.archive.contains(tabID: context.tab.id) == true }
-     }
- 
-     /// The window's commands, and what does what the core asks for them.
-diff --git a/CrestTests/BrowserQuickWindowModelTests.swift b/CrestTests/BrowserQuickWindowModelTests.swift
-index bcbb2bd..2d0bc74 100644
---- a/CrestTests/BrowserQuickWindowModelTests.swift
-+++ b/CrestTests/BrowserQuickWindowModelTests.swift
-@@ -68,8 +68,7 @@ final class BrowserQuickWindowModelTests: XCTestCase {
- 
-     func testPromotionKeepsTheTabInTheWindowAlreadyShowingItsSpace() async throws {
-         let application = try BrowserMacApplication(opened: BrowserMacApplication.library().open())
--        let host = WebKitShellHost()
--        let windows = BrowserMacWindows(application: application, engineHost: host)
-+        let windows = BrowserMacWindows(application: application, engineHost: WebKitShellHost.forTests)
-         let sourceRequest = BrowserMacWindowRequest.normal(sourceWindowID: nil)
-         let targetRequest = BrowserMacWindowRequest.normal(sourceWindowID: sourceRequest.id)
-         defer {
-diff --git a/CrestTests/Support/BrowserAgentFixture.swift b/CrestTests/Support/BrowserAgentFixture.swift
-index 5f6bd1d..12d7132 100644
---- a/CrestTests/Support/BrowserAgentFixture.swift
-+++ b/CrestTests/Support/BrowserAgentFixture.swift
-@@ -52,7 +52,6 @@ final class BrowserAgentFixture {
- 
-     // MARK: - Variables
- 
--    let host = WebKitShellHost()
-     let answers = Answers()
-     let application: BrowserMacApplication
-     let windows: BrowserMacWindows
-@@ -66,7 +65,7 @@ final class BrowserAgentFixture {
- 
-     init() throws {
-         application = try BrowserMacApplication(opened: BrowserMacApplication.library().open())
--        windows = BrowserMacWindows(application: application, engineHost: host)
-+        windows = BrowserMacWindows(application: application, engineHost: WebKitShellHost.forTests)
-         agents = BrowserMacAgents(
-             application: application, windows: windows, approvals: BrowserAgentApprovals(asking: answers))
-         space = try XCTUnwrap(application.browser.shownSpace)
 diff --git a/CrestTests/Support/BrowserPrivacyHTTPServer.swift b/CrestTests/Support/BrowserPrivacyHTTPServer.swift
-index 8b25de5..7a41dcd 100644
+index 8b25de55..7a41dcdb 100644
 --- a/CrestTests/Support/BrowserPrivacyHTTPServer.swift
 +++ b/CrestTests/Support/BrowserPrivacyHTTPServer.swift
 @@ -263,12 +263,15 @@ final class BrowserPrivacyHTTPServer: @unchecked Sendable {
@@ -410,43 +244,9 @@ index 8b25de5..7a41dcd 100644
          )
      }
  }
-diff --git a/CrestTests/Support/BrowserStoredLibrary.swift b/CrestTests/Support/BrowserStoredLibrary.swift
-index 0459d2c..a67046e 100644
---- a/CrestTests/Support/BrowserStoredLibrary.swift
-+++ b/CrestTests/Support/BrowserStoredLibrary.swift
-@@ -142,9 +142,12 @@ struct BrowserStoredLibrary {
- 
-     // MARK: - Actions - SQLite
- 
-+    /// Opens `file` to read it. The core closes a file it is not writing, which
-+    /// takes its write-ahead log away, and macOS lets only a connection that
-+    /// may write bring the log back, so one that may only read finds nothing.
-     private func withConnection<T>(to file: File, _ body: (OpaquePointer) throws -> T) throws -> T {
-         var connection: OpaquePointer?
--        let opened = sqlite3_open_v2(url(of: file).path, &connection, SQLITE_OPEN_READONLY, nil)
-+        let opened = sqlite3_open_v2(url(of: file).path, &connection, SQLITE_OPEN_READWRITE, nil)
-         guard opened == SQLITE_OK, let connection else {
-             if let connection { sqlite3_close(connection) }
-             throw LibraryError.sqlite(opened)
-diff --git a/CrestTests/Support/WebKitShellHost+Tests.swift b/CrestTests/Support/WebKitShellHost+Tests.swift
-new file mode 100644
-index 0000000..d8e5449
---- /dev/null
-+++ b/CrestTests/Support/WebKitShellHost+Tests.swift
-@@ -0,0 +1,10 @@
-+@testable import Crest
-+
-+extension WebKitShellHost {
-+    // MARK: - Static Variables
-+
-+    /// The host of every window a test opens. The app keeps its host until it
-+    /// quits, and a window that just closed still asks it once more, so a
-+    /// host that ends with its test ends too early.
-+    static let forTests = WebKitShellHost()
-+}
 diff --git a/Documentation/ReleaseNotes/changes/app-tests-run-on-pull-requests.json b/Documentation/ReleaseNotes/changes/app-tests-run-on-pull-requests.json
 new file mode 100644
-index 0000000..c39df04
+index 00000000..c39df04a
 --- /dev/null
 +++ b/Documentation/ReleaseNotes/changes/app-tests-run-on-pull-requests.json
 @@ -0,0 +1,10 @@
@@ -456,22 +256,6 @@ index 0000000..c39df04
 +      "id": "app-tests-run-on-pull-requests",
 +      "category": "internal",
 +      "message": "Pull requests run the Mac, iPhone and iPad app tests and show what failed.",
-+      "platforms": ["mac", "ios"]
-+    }
-+  ]
-+}
-diff --git a/Documentation/ReleaseNotes/changes/app-tests-up-to-date.json b/Documentation/ReleaseNotes/changes/app-tests-up-to-date.json
-new file mode 100644
-index 0000000..66f488c
---- /dev/null
-+++ b/Documentation/ReleaseNotes/changes/app-tests-up-to-date.json
-@@ -0,0 +1,10 @@
-+{
-+  "entries": [
-+    {
-+      "id": "app-tests-up-to-date",
-+      "category": "internal",
-+      "message": "The Mac, iPhone and iPad app tests follow how windows open, tabs close and the library is stored today.",
 +      "platforms": ["mac", "ios"]
 +    }
 +  ]
