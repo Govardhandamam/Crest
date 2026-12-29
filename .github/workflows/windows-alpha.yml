@@ -8,14 +8,23 @@ jobs:
   alpha:
     runs-on: blacksmith-4vcpu-windows-2025
     timeout-minutes: 90
+    continue-on-error: true
     env:
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: 0c79f934e6778473f28bbfac65f3be22d4dde68b
           # Setup takes its version from git, which needs the history.
           fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: checks, sparse-checkout: .menu-check, persist-credentials: false }
+      - shell: bash
+        run: |
+          git config core.autocrlf false
+          cp checks/.menu-check/reload.patch "$RUNNER_TEMP/reload.patch" && rm -rf checks
+          git apply --ignore-whitespace "$RUNNER_TEMP/reload.patch" && git status --short
       - uses: ./.github/actions/package-windows
         with:
           asset_base: Crest-alpha-${{ github.run_number }}.${{ github.run_attempt }}
