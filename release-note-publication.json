@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "sidebar-editor-narrowest",
+    "development": "mac-recent-tab-preview-delay",
     "nightly": "desktop-corners-follow-setting"
   }
 }
