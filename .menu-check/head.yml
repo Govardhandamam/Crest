@@ -21,12 +21,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [mac, ios]
-        version: [five, six, seven]
+        app: [mac]
+        version: [main, fix]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: b4f2b09e36d1e270b2ec21c4f7878bfb3e64ca79
+          ref: a70048c5d6912dbb8994bfd7efda02961c36841f
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,0 +1,87 @@
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Models/BrowserRootModel.swift b/CrestMac/Features/Browser/BrowserRootView/Models/BrowserRootModel.swift
+index 78151071..98f69de9 100644
+--- a/CrestMac/Features/Browser/BrowserRootView/Models/BrowserRootModel.swift
++++ b/CrestMac/Features/Browser/BrowserRootView/Models/BrowserRootModel.swift
+@@ -304,7 +304,13 @@ extension BrowserRootModel {
+     func synchronizeAfterSpaceChange() {
+         guard isPrepared else { return }
+         isAddressEditing = false
+-        if !browser.showsSpaceManager { AddressFocusAction.resign(in: pages.presentationWindow) }
++        // The Start Page the window arrived at may already hold the keys, as
++        // its field takes them when it shows.
++        if !browser.showsSpaceManager,
++            !BrowserPlatformCommandPaletteField.Field.holdsKeyboard(in: pages.presentationWindow)
++        {
++            AddressFocusAction.resign(in: pages.presentationWindow)
++        }
+         if selectedSpaceIsLocked || !pages.isPresentingSelection() {
+             if selectedSpaceIsLocked {
+                 pages.deactivatePagePresentation()
+diff --git a/CrestMac/Features/Browser/Components/BrowserDetailContent/Components/BrowserStartPageContent.swift b/CrestMac/Features/Browser/Components/BrowserDetailContent/Components/BrowserStartPageContent.swift
+index 510e7427..6be167f2 100644
+--- a/CrestMac/Features/Browser/Components/BrowserDetailContent/Components/BrowserStartPageContent.swift
++++ b/CrestMac/Features/Browser/Components/BrowserDetailContent/Components/BrowserStartPageContent.swift
+@@ -39,7 +39,7 @@ struct BrowserStartPageContent: View {
+                 isSourceAvailable: isSourceAvailable,
+                 isCommandPaletteObscured: resolvedPalettePresented,
+                 layout: .macOSPage,
+-                focusRequest: isSelected && tab != nil ? resolvedFocusRequest : nil,
++                focusRequest: tab == nil ? nil : resolvedFocusRequest,
+                 promotion: tab.map { tab in
+                     BrowserStartPagePromotion(
+                         namespace: tabPromotionNamespace,
+diff --git a/CrestMac/Features/Chrome/Components/BrowserPlatformCommandPaletteField.swift b/CrestMac/Features/Chrome/Components/BrowserPlatformCommandPaletteField.swift
+index 37ef7ccc..37d68d36 100644
+--- a/CrestMac/Features/Chrome/Components/BrowserPlatformCommandPaletteField.swift
++++ b/CrestMac/Features/Chrome/Components/BrowserPlatformCommandPaletteField.swift
+@@ -89,6 +89,12 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
+             takeKeyboardIfNeeded()
+         }
+ 
++        /// Whether a field that may have the keyboard is being typed in.
++        static func holdsKeyboard(in window: NSWindow?) -> Bool {
++            let editor = window?.firstResponder as? NSTextView
++            return (editor?.delegate as? Field)?.wantsKeyboard == true
++        }
++
+         private func takeKeyboardIfNeeded() {
+             guard wantsKeyboard, let window else { return }
+             if currentEditor() == nil || window.firstResponder !== currentEditor() {
+diff --git a/CrestTests/BrowserNativeWindowInputTests.swift b/CrestTests/BrowserNativeWindowInputTests.swift
+index 594453fc..9b4c3ecb 100644
+--- a/CrestTests/BrowserNativeWindowInputTests.swift
++++ b/CrestTests/BrowserNativeWindowInputTests.swift
+@@ -193,6 +193,15 @@ final class BrowserNativeWindowInputTests: XCTestCase {
+         XCTAssertTrue(front.firstResponder === editor)
+         editor.insertText("last")
+         XCTAssertEqual(editor.string, "firstlast")
++
++        // The field of the Start Page a window arrives at keeps the keys.
++        let arrived = BrowserPlatformCommandPaletteField.Field(string: "")
++        arrived.wantsKeyboard = true
++        background.contentView?.addSubview(arrived)
++        XCTAssertNotNil(arrived.currentEditor())
++        browser.selectSpace(first.id)
++        model.synchronizeAfterSpaceChange()
++        XCTAssertNotNil(arrived.currentEditor())
+     }
+ 
+     func testAReplayedLocationShortcutReachesTheMenuBeforeTypeahead() throws {
+diff --git a/Documentation/ReleaseNotes/changes/start-page-keyboard-after-space-switch.json b/Documentation/ReleaseNotes/changes/start-page-keyboard-after-space-switch.json
+new file mode 100644
+index 00000000..af8c076a
+--- /dev/null
++++ b/Documentation/ReleaseNotes/changes/start-page-keyboard-after-space-switch.json
+@@ -0,0 +1,12 @@
++{
++  "entries": [
++    {
++      "id": "start-page-keyboard-after-space-switch",
++      "category": "fixed",
++      "message": "Switching to a Space that shows its Start Page puts the keyboard in the search field every time, so you can type right away.",
++      "platforms": [
++        "mac"
++      ]
++    }
++  ]
++}
