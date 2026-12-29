@@ -8,13 +8,13 @@ on:
       commit: { description: "The full SHA to build", required: true }
       steps: { description: "Which steps file to run", required: true }
       build_run: { description: "The run whose built app to use, or empty to build it", default: "" }
-      kind: { description: "mac, ios or tests", default: "mac" }
+      kind: { description: "mac, webkit, ios or tests", default: "mac" }
 permissions:
   contents: read
   actions: read
 jobs:
   apple:
-    if: inputs.kind != 'mac' && inputs.build_run == ''
+    if: (inputs.kind == 'ios' || inputs.kind == 'tests') && inputs.build_run == ''
     runs-on: blacksmith-6vcpu-macos-27
     continue-on-error: true
     timeout-minutes: 60
@@ -79,7 +79,7 @@ jobs:
         if: always()
         with: { name: "pictures-${{ inputs.name }}", path: "${{ runner.temp }}/out", retention-days: 7 }
   build:
-    if: inputs.kind == 'mac' && inputs.build_run == ''
+    if: (inputs.kind == 'mac' || inputs.kind == 'webkit') && inputs.build_run == ''
     runs-on: blacksmith-6vcpu-macos-27
     continue-on-error: true
     timeout-minutes: 60
@@ -96,8 +96,21 @@ jobs:
           version: 2026.12.1
           cache: false
       - run: git rev-parse HEAD && mise run bootstrap
+      - name: Build the WebKit app
+        timeout-minutes: 45
+        if: inputs.kind == 'webkit'
+        shell: bash
+        run: |
+          set -eo pipefail
+          xcodebuild build -project Crest.xcodeproj -scheme Crest -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS=arm64 CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+          app="$(find "$RUNNER_TEMP/dd/Build/Products/Release" -maxdepth 1 -name '*.app' | head -1)"; echo "$app"
+          ditto "$app" "$RUNNER_TEMP/Crest Check.app"; codesign --force --deep --sign - "$RUNNER_TEMP/Crest Check.app"
+          ditto -c -k --keepParent "$RUNNER_TEMP/Crest Check.app" "$RUNNER_TEMP/CrestChromium.zip"
       - run: mise run --skip-tools package:mac-core
+        if: inputs.kind == 'mac'
       - name: Build
+        if: inputs.kind == 'mac'
         timeout-minutes: 45
         shell: bash
         run: |
@@ -118,7 +131,7 @@ jobs:
         with: { name: "mac-${{ inputs.name }}", path: "${{ runner.temp }}/CrestChromium.zip", retention-days: 3 }
   look:
     needs: build
-    if: ${{ !cancelled() && inputs.kind == 'mac' && (needs.build.result == 'success' || inputs.build_run != '') }}
+    if: ${{ !cancelled() && (inputs.kind == 'mac' || inputs.kind == 'webkit') && (needs.build.result == 'success' || inputs.build_run != '') }}
     runs-on: blacksmith-6vcpu-macos-26
     continue-on-error: true
     timeout-minutes: 30

@@ -8,14 +8,14 @@ class H(socketserver.StreamRequestHandler):
             if line.lower().startswith("cookie:"): cookie = line[7:].strip()
         if path in ("/signin", "/who", "/popup"): return self.account(path, cookie)
         if path == "/slow": time.sleep(5)
-        if path in ("/file", "/buttons", "/plain"):
+        if path in ("/file", "/buttons", "/plain", "/sent"):
             print("ASK", path, flush=True)
             if path == "/file":
                 body = b"report\n" * 100
                 return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=report.bin\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
             body = b"""<!doctype html><title>buttons</title><style>body{background:#1565c0;color:#fff;font:26px sans-serif;margin:40px}button{font-size:24px;margin:8px}</style><h1>Shared file</h1>
-<button onclick="go('/file')">Download</button><button onclick="go('/plain')">Blank then page</button><button onclick="open('').document.write('<title>written</title><h1>written page')">Written</button><p id=k>ready
-<script>function go(u){const w=open('');k.textContent=w?'window opened':'window refused';if(w)setTimeout(()=>{w.location=u},300)}</script>""" if path == "/buttons" else b"<!doctype html><title>plain</title><h1>plain page</h1><p><a href='/buttons'>peek link</a>"
+<button onclick="go('/file')">Download</button><button onclick="go('/plain')">Blank then page</button><button onclick="form()">Send form</button><button onclick="open('').document.write('<title>written</title><h1>written page')">Written</button><p id=k>ready
+<script>function go(u){const w=open('');k.textContent=w?'window opened':'window refused';if(w)setTimeout(()=>{w.location=u},300)}function form(){const w=open('');w.document.write('<form method=post action=http://127.0.0.1:8810/sent>');w.document.forms[0].submit()}</script>""" if path == "/buttons" else b"<!doctype html><title>plain</title><h1>plain page</h1><p><a href='/buttons'>peek link</a>"
             return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
         if path == "/links":
             body = b"<!doctype html><title>links</title><style>body{background:#c62828;font:30px sans-serif;margin:90px}a{color:#fff}</style><p><a href='/slow'>slow link</a><p><a href='/form'>form link</a><p><a href='/green'>peek link</a>"
