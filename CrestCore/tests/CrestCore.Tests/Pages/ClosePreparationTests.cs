@@ -159,7 +159,7 @@ public sealed class ClosePreparationTests {
         var (app, engine, _, workspace, source) = PageHost(session, platform: DevicePlatform.Windows);
         using var disposal = app;
         var (window, page, prompt) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        app.Send(new OpenWindow(window, workspace, Saved: false, other, null, [], RestoresTabs: true));
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, other, [], RestoresTabs: true));
         app.Send(new SetSpaceAccess(workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
         Unlock(app.Send, workspace, space);
         app.Send(new OpenPage(page, workspace, space, tab, movedFromAClosedWindow ? source : window));
