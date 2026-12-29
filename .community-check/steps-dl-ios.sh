@@ -1,6 +1,6 @@
 # A link from another app opens a Quick Window, whose page opens empty windows.
 [ -n "${server:-}" ] || { python3 "$here/server.py" > web.log 2>&1 & server=$!; sleep 2; }
-see() { echo "STATE $VERSION $kind $1"; grep ASK web.log | sort | uniq -c; ./ax "$sim" state | grep -iE "window (opened|refused)|plain page|Shared file|report|download|allow|open" | head -20; xcrun simctl io "$id" screenshot "out/$kind-$1.png" >/dev/null 2>&1; }
+see() { echo "STATE $VERSION $kind $1"; tr -d "\000" < web.log | grep ASK | sort | uniq -c; ./ax "$sim" state | grep -iE "window (opened|refused)|plain page|Shared file|report|download|allow|open" | head -20; xcrun simctl io "$id" screenshot "out/$kind-$1.png" >/dev/null 2>&1; }
 file() { find ~/Library/Developer/CoreSimulator/Devices/"$id" -name 'report*' -size +0 2>/dev/null | sed "s|.*/data|FILE |"; }
 : > web.log
 xcrun simctl openurl "$id" 'crest://open?url=http%3A%2F%2F127.0.0.1%3A8810%2Fbuttons'; sleep 10; see 1-quick
