@@ -1,0 +1,94 @@
+diff --git a/CrestTests/BrowserDurableTabCloseTests.swift b/CrestTests/BrowserDurableTabCloseTests.swift
+index 13df18a..1adaa2a 100644
+--- a/CrestTests/BrowserDurableTabCloseTests.swift
++++ b/CrestTests/BrowserDurableTabCloseTests.swift
+@@ -32,8 +32,9 @@ final class BrowserDurableTabCloseTests: XCTestCase {
+         XCTAssertTrue(closed.archive.contains(tabID: shown.id))
+     }
+ 
+-    /// Clear Other Tabs keeps the shown tab open and Clear All Tabs takes it too.
+-    func testOnlyClearAllTabsTakesTheShownTab() throws {
++    /// Clear Other Tabs keeps the shown tab open and Clear All Tabs takes it too,
++    /// once its page agreed to close.
++    func testOnlyClearAllTabsTakesTheShownTab() async throws {
+         let context = try makeContext(placement: .current)
+         let browser = context.browser
+         let (actions, performer) = commands(in: browser, chrome: BrowserChromeState())
+@@ -47,7 +48,7 @@ final class BrowserDurableTabCloseTests: XCTestCase {
+ 
+         actions.perform(.clearAllTabs)
+ 
+-        XCTAssertTrue(try XCTUnwrap(browser.shownSpace).archive.contains(tabID: context.tab.id))
++        try await waitUntil { browser.shownSpace?.archive.contains(tabID: context.tab.id) == true }
+     }
+ 
+     /// The window's commands, and what does what the core asks for them.
+diff --git a/CrestTests/BrowserQuickWindowModelTests.swift b/CrestTests/BrowserQuickWindowModelTests.swift
+index bcbb2bd..2d0bc74 100644
+--- a/CrestTests/BrowserQuickWindowModelTests.swift
++++ b/CrestTests/BrowserQuickWindowModelTests.swift
+@@ -68,8 +68,7 @@ final class BrowserQuickWindowModelTests: XCTestCase {
+ 
+     func testPromotionKeepsTheTabInTheWindowAlreadyShowingItsSpace() async throws {
+         let application = try BrowserMacApplication(opened: BrowserMacApplication.library().open())
+-        let host = WebKitShellHost()
+-        let windows = BrowserMacWindows(application: application, engineHost: host)
++        let windows = BrowserMacWindows(application: application, engineHost: WebKitShellHost.forTests)
+         let sourceRequest = BrowserMacWindowRequest.normal(sourceWindowID: nil)
+         let targetRequest = BrowserMacWindowRequest.normal(sourceWindowID: sourceRequest.id)
+         defer {
+diff --git a/CrestTests/Support/BrowserAgentFixture.swift b/CrestTests/Support/BrowserAgentFixture.swift
+index f69626d..120fb46 100644
+--- a/CrestTests/Support/BrowserAgentFixture.swift
++++ b/CrestTests/Support/BrowserAgentFixture.swift
+@@ -45,7 +45,6 @@ final class BrowserAgentFixture {
+ 
+     // MARK: - Variables
+ 
+-    let host = WebKitShellHost()
+     let answers = Answers()
+     let application: BrowserMacApplication
+     let windows: BrowserMacWindows
+@@ -59,7 +58,7 @@ final class BrowserAgentFixture {
+ 
+     init() throws {
+         application = try BrowserMacApplication(opened: BrowserMacApplication.library().open())
+-        windows = BrowserMacWindows(application: application, engineHost: host)
++        windows = BrowserMacWindows(application: application, engineHost: WebKitShellHost.forTests)
+         agents = BrowserMacAgents(
+             application: application, windows: windows, approvals: BrowserAgentApprovals(asking: answers))
+         space = try XCTUnwrap(application.browser.shownSpace)
+diff --git a/CrestTests/Support/BrowserStoredLibrary.swift b/CrestTests/Support/BrowserStoredLibrary.swift
+index 0459d2c..a67046e 100644
+--- a/CrestTests/Support/BrowserStoredLibrary.swift
++++ b/CrestTests/Support/BrowserStoredLibrary.swift
+@@ -142,9 +142,12 @@ struct BrowserStoredLibrary {
+ 
+     // MARK: - Actions - SQLite
+ 
++    /// Opens `file` to read it. The core closes a file it is not writing, which
++    /// takes its write-ahead log away, and macOS lets only a connection that
++    /// may write bring the log back, so one that may only read finds nothing.
+     private func withConnection<T>(to file: File, _ body: (OpaquePointer) throws -> T) throws -> T {
+         var connection: OpaquePointer?
+-        let opened = sqlite3_open_v2(url(of: file).path, &connection, SQLITE_OPEN_READONLY, nil)
++        let opened = sqlite3_open_v2(url(of: file).path, &connection, SQLITE_OPEN_READWRITE, nil)
+         guard opened == SQLITE_OK, let connection else {
+             if let connection { sqlite3_close(connection) }
+             throw LibraryError.sqlite(opened)
+diff --git a/CrestTests/Support/WebKitShellHost+Tests.swift b/CrestTests/Support/WebKitShellHost+Tests.swift
+new file mode 100644
+index 0000000..d8e5449
+--- /dev/null
++++ b/CrestTests/Support/WebKitShellHost+Tests.swift
+@@ -0,0 +1,10 @@
++@testable import Crest
++
++extension WebKitShellHost {
++    // MARK: - Static Variables
++
++    /// The host of every window a test opens. The app keeps its host until it
++    /// quits, and a window that just closed still asks it once more, so a
++    /// host that ends with its test ends too early.
++    static let forTests = WebKitShellHost()
++}
