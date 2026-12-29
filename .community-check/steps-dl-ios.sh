@@ -6,5 +6,5 @@ see() { echo "STATE $VERSION $kind $1"; grep ASK web.log | sort | uniq -c; ./ax 
 : > web.log
 xcrun simctl openurl "$id" 'crest://open?url=http%3A%2F%2F127.0.0.1%3A8810%2Fbuttons'; sleep 10
 for i in 1 2 3 4; do ./ax "$sim" state >/dev/null; sleep 4; click Open && break; done; sleep 8; see 1-quick
-if [ $kind = iPhone ]; then dl="61 125"; pg="138 125"; fm="216 125"; else dl="${IPAD_DL:-300 300}"; pg="${IPAD_PG:-400 300}"; fm="${IPAD_FM:-500 300}"; fi
+if [ $kind = iPhone ]; then dl="61 125"; pg="138 125"; fm="216 125"; else dl="392 318"; pg="593 318"; fm="394 379"; fi
 tap $dl 7; see 2-download; tap $fm 5; see 3-form; tap $pg 7; see 4-page
