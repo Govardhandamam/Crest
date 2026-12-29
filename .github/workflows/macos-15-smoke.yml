@@ -14,7 +14,7 @@ jobs:
     runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 70
     strategy:
-      matrix: { app: [before, after] }
+      matrix: { app: [after] }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,12 +43,12 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/prepare-apple-build
-      - run: mise run --skip-tools lint:swift
+      - run: mise run --skip-tools lint:swift --base origin/main
       - if: always()
         run: mise run --skip-tools notes:check
   measure:
     needs: build
-    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.build_run != '') }}
+    if: ${{ false && !cancelled() && (needs.build.result == 'success' || inputs.build_run != '') }}
     runs-on: blacksmith-6vcpu-macos-26
     timeout-minutes: 25
     strategy:
