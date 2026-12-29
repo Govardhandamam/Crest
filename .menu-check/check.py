@@ -4,6 +4,9 @@
   check.py show <folder>              what the folder's library holds
   check.py older <folder>             what the copy older versions open holds
   check.py same <before.json> <after.json>
+  check.py kept <before.json> <after.json>
+kept allows what a launch does by itself: old tabs move to closed tabs, new
+items appear, visits count up, and one oldest visit leaves for each new one.
 show and older print a summary, and write the whole content with --save <file>.
 """
 import collections, json, os, shutil, sqlite3, sys, tempfile
@@ -92,6 +95,23 @@ if __name__ == "__main__":
                     print(f"   {label}: {source[key]}")
         print("SAME" if not different else "DIFFERENT")
         sys.exit(1 if different else 0)
+    if command == "kept":
+        before, after = (json.load(open(path)) for path in args[:2])
+        faults = []
+        def everything(held): return {**held.get("closed tabs", {}), **held.get("tabs", {})}
+        a, b = everything(before), everything(after)
+        faults += [f"tab lost: {a[k]}" for k in a if k not in b and a[k][1]]
+        faults += [f"tab address changed: {a[k]} {b[k]}" for k in a if k in b and a[k][1] != b[k][1]]
+        blank = [k for k in a if k not in b and not a[k][1]]
+        if before["spaces"] != after["spaces"]: faults.append("spaces differ")
+        a, b = before["visits"], after["visits"]
+        gone, new = set(a) - set(b), set(b) - set(a)
+        if len(gone) > len(new): faults.append(f"{len(gone)} visits gone, {len(new)} new")
+        faults += [f"visit changed: {a[k]} {b[k]}" for k in a if k in b and (a[k][0] != b[k][0] or b[k][1] < a[k][1])]
+        moved = set(before["tabs"]) & set(after.get("closed tabs", {}))
+        print(f"kept: {len(moved)} tabs moved to closed, {len(blank)} blank tabs gone, visits {len(gone)} gone {len(new)} new, {len(faults)} faults")
+        for fault in faults[:12]: print("   " + fault)
+        sys.exit(1 if faults else 0)
     held = library(args[0]) if command == "show" else older(args[0])
     for kind, items in held.items():
         print(f"{kind}: {len(items)}")
