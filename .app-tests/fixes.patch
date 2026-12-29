@@ -89,7 +89,7 @@ index dc7a009..45eff05 100644
          XCTAssertFalse(
 diff --git a/CrestMobileTests/Support/BrowserStore+ShowingFirstTab.swift b/CrestMobileTests/Support/BrowserStore+ShowingFirstTab.swift
 new file mode 100644
-index 0000000..7767729
+index 0000000..8beb10f
 --- /dev/null
 +++ b/CrestMobileTests/Support/BrowserStore+ShowingFirstTab.swift
 @@ -0,0 +1,11 @@
@@ -101,7 +101,7 @@ index 0000000..7767729
 +    /// Shows the first tab of the shown Space, as a person who picks it does.
 +    /// A new window on an iPhone or iPad opens on the Start Page.
 +    func showFirstTab() throws {
-+        selectTab(try XCTUnwrap(shownSpace?.tabs.first?.id))
++        selectTab(try XCTUnwrap(shownSpace?.tabs.models.first?.id))
 +    }
 +}
 diff --git a/CrestTests/BrowserDurableTabCloseTests.swift b/CrestTests/BrowserDurableTabCloseTests.swift
