@@ -560,10 +560,6 @@ final class MobileBrowserPage: NSObject {
 
     // MARK: - Actions - Content & display
 
-    func reloadOrStop() {
-        performReload(.standard)
-    }
-
     func togglePreferredContentMode() {
         isRequestingDesktopSite.toggle()
         webView.configuration.defaultWebpagePreferences.preferredContentMode =

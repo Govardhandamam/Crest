@@ -86,8 +86,7 @@ struct BrowserSpaceBoardCard: View {
         .overlay {
             if isLocked {
                 BrowserSpaceAccessView(
-                    space: space, spaces: [], accessController: context.spaceAccess, selectSpace: { _ in },
-                    presentation: .contentOverlay)
+                    space: space, accessController: context.spaceAccess, presentation: .contentOverlay)
             }
         }
         .overlay(alignment: .bottom) {
@@ -158,12 +157,12 @@ struct BrowserSpaceBoardCard: View {
     private var menu: some View {
         let actions = context.actions
         let drag = context.drag
-        return BrowserSettingsSpaceMenu(
-            browser: context.browser, space: space, spaceAccess: context.spaceAccess, openSpace: actions.openSpace,
-            addSubSpace: actions.addSubSpace(after:), requestDeletion: actions.requestDeletion,
-            requestGroupChange: { drag.pendingGroupChange = $0 }
-        )
-        .crestMenuActionLabelStyle()
+        let follower = BrowserSpaceMenuFollower(
+            browser: context.browser, spaceAccess: context.spaceAccess, openSpace: actions.openSpace,
+            requestGroupChange: { drag.pendingGroupChange = $0 }, requestDeletion: actions.requestDeletion)
+        return BrowserSpaceSettingsMenuRows(space: space, follower: follower) {
+            SpaceSettingsMenu(workspaceID: $0, windowID: $1, spaceID: $2)
+        }
     }
 
     // MARK: - Actions - Dragging

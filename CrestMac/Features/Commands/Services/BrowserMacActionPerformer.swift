@@ -71,8 +71,13 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
 
     func openQuickWindow(_ value: OpenQuickWindow) {
         guard let space = value.spaceID.flatMap { browser.spaceModel($0) } ?? browser.shownSpace else { return }
+        let assignment = BrowserSpaceRuntimeAssignment(space: space)
+        guard let url = value.initialURL.flatMap(URL.init(string:)), ExternalWebLink.accepts(url) else {
+            windows?.openQuickWindow(.empty(spaceAssignment: assignment, targetWindowID: sourceWindowID))
+            return
+        }
         windows?.openQuickWindow(
-            .empty(spaceAssignment: BrowserSpaceRuntimeAssignment(space: space), targetWindowID: sourceWindowID))
+            BrowserQuickWindowRequest(url: url, spaceAssignment: assignment, targetWindowID: sourceWindowID))
     }
 
     func openPrivateWindow(_ value: OpenPrivateWindow) {
@@ -187,9 +192,46 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         pages.select()
     }
 
+    /// Opens Getting Started in the Space the window shows.
+    func openGettingStarted(_ value: OpenGettingStarted) {
+        leaveSpaceManager()
+        guard browser.openGettingStarted() != nil else { return }
+        pages.select()
+    }
+
+    /// The standard About panel, crediting the engine that owns the process.
+    func showAbout(_ value: ShowAbout) {
+        var options: [NSApplication.AboutPanelOptionKey: Any] = [
+            .applicationName: ProductIdentity.name,
+            .applicationVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+                ?? "",
+            .applicationIcon: NSApp.applicationIconImage as Any,
+        ]
+        if let credits = windows?.engineCredits { options[.credits] = NSAttributedString(string: credits) }
+        NSApp.orderFrontStandardAboutPanel(options: options)
+    }
+
+    func checkForUpdates(_ value: CheckForUpdates) {
+        windows?.checkForUpdates()
+    }
+
     /// The Space manager covers what the window shows next.
     private func leaveSpaceManager() {
         if browser.showsSpaceManager { browser.presentSpaceManager(false) }
+    }
+
+    // MARK: - Actions - Library
+
+    func showRestoredTab(_ value: ShowRestoredTab) {
+        guard browser.selectedSpaceID == value.spaceID else { return }
+        browser.selectTab(value.tabID)
+        pages.select()
+    }
+
+    func openDownload(_ id: UUID, in destination: DownloadDestination) {
+        guard let download = pages.downloadCenter.item(id), download.phase.isComplete, let url = download.destinationURL
+        else { return }
+        destination.send(url, to: BrowserWorkspaceFileOpener())
     }
 
     // MARK: - Actions - Page
@@ -232,6 +274,11 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         value.pageID.flatMap { page($0) }?.findAgain(.backward)
     }
 
+    /// Translates the whole page, which its translation toolbar then follows.
+    func translateHostPage(_ value: TranslateHostPage) {
+        page(value.pageID)?.translation.present()
+    }
+
     func toggleTranslationToolbar(_ value: ToggleTranslationToolbar) {
         guard let shownPage, !shownPage.readerModeState.isActive else { return }
         shownPage.translation.toggleToolbarVisibility()
@@ -244,6 +291,22 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
 
     func showWebInspector(_ value: ShowWebInspector) {
         page(value.pageID)?.showWebInspector()
+    }
+
+    func showWebInspectorPanel(_ value: ShowWebInspectorPanel) {
+        page(value.pageID)?.toggleDeveloperPanel(value.panel)
+    }
+
+    func selectDeveloperViewport(_ value: SelectDeveloperViewport) {
+        page(value.pageID)?.showViewport(value.preset)
+    }
+
+    func copyFullPageCapture(_ value: CopyFullPageCapture) {
+        page(value.pageID)?.copyFullPageCapture()
+    }
+
+    func savePortraitCapture(_ value: SavePortraitCapture) {
+        page(value.pageID)?.savePortraitCapture(width: value.width)
     }
 
     func togglePageCapture(_ value: TogglePageCapture) {
@@ -298,6 +361,19 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
         guard let space else { return }
         windows?.engineHost.openNextExtension(in: space, page: page, window: nativeWindow)
     }
+
+    // MARK: - Actions - Extensions
+
+    func confirmRemoveExtension(_ value: ConfirmRemoveExtension) {
+        windows?.engineHost.extensionMenuAnswers?.confirmRemoval(of: value.extensionID, spaceID: value.spaceID)
+    }
+
+    func openExtensionSidePanel(_ value: OpenExtensionSidePanel) {
+        windows?.engineHost.extensionMenuAnswers?.openMenuSidePanel()
+    }
+
+    /// The extension views follow the core's own record.
+    func refreshExtensionActions(_ value: RefreshExtensionActions) {}
 
     // MARK: - Actions - Clipboard and notices
 

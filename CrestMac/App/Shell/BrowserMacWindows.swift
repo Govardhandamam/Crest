@@ -152,6 +152,13 @@ final class BrowserMacWindows {
         }
     }
 
+    // MARK: - Actions - Updates
+
+    /// Checks for updates, as the application's menu asks.
+    func checkForUpdates() {
+        application.softwareUpdates.checkForUpdates()
+    }
+
     // MARK: - Actions - Lookup
 
     /// The window open under the core's identity `id`, or with none, the
@@ -210,13 +217,19 @@ final class BrowserMacWindows {
         return application.windowCoordinator.existingModel(for: context.windowID)?.performer
     }
 
-    /// What does a request no browser window hears: the Quick Window that shows
-    /// the page `pageID`, or else the key one, or the application.
+    /// What does a request no browser window hears: about the page `pageID`,
+    /// the Quick Window that shows it, or the application for a tab's page an
+    /// agent works in with no window open; and otherwise the key Quick Window,
+    /// or the application.
     private func performer(showing pageID: UUID?) -> BrowserMacActionPerformer {
-        let showing = pageID.flatMap { id in quickWindows.values.first { $0.model.page?.corePage.id == id } }
         let key = NSApp.keyWindow
-        return (showing ?? quickWindow(showing: key) ?? quickWindow(showing: key?.parent))?.performer
-            ?? applicationPerformer
+        let asked =
+            if let pageID {
+                quickWindows.values.first { $0.model.page?.corePage.id == pageID }
+            } else {
+                quickWindow(showing: key) ?? quickWindow(showing: key?.parent)
+            }
+        return asked?.performer ?? applicationPerformer
     }
 
     private static func context(of model: BrowserMacWindowModel) -> BrowserMacWindowContext {
@@ -642,9 +655,9 @@ final class BrowserMacWindows {
 
     /// Keeps the shell's windows behind the window the person is in in
     /// `source`, before a Quick Window for that app's link is made: bringing
-    /// Crest forward for the link brought every Crest window over that app,
-    /// and only the Quick Window shows there. Waiting for the Quick Window
-    /// left them showing over the app while it was made.
+    /// Crest forward for the link can bring a Crest window over that app, and
+    /// only the Quick Window shows there. Waiting for the Quick Window left it
+    /// showing over the app while it was made.
     func keepWindowsBehind(_ source: BrowserQuickWindowSourceApp) {
         source.keepBehind(shellWindows(apartFrom: nil))
     }
