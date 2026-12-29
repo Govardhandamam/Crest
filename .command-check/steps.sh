@@ -1,14 +1,15 @@
+hold() { front; ./ax "$pid" hold "$2" h.png ${3:-} | sed 's/^/   /'; sips -Z 1100 -s format jpeg -s formatOptions 55 h.png --out h.jpg >/dev/null; echo "SHOT $VERSION-$1 $(base64 -i h.jpg | tr -d '\n')"; sleep 4; seen "HOLD $1"; }
 seen start
-go t example.com "new tab example.com"
-peek() { front; echo "   $(./ax "$pid" press "Learn more" option)"; sleep 6; seen "PEEK $1"; }
-peek open; shot peek
-key "peek: close keys" 'keystroke "w" using command down' 3; shot peek-closed
-peek "open again"
-key "peek: reload" 'keystroke "r" using command down' 4
-key "peek: find" 'keystroke "f" using command down' 3; shot peek-find
-key "peek: type in find" 'keystroke "example"' 2
-key "peek: escape find" 'key code 53' 2
-key "peek: palette" 'keystroke "k" using command down' 3
-key "peek: close keys with palette" 'keystroke "w" using command down' 3
-key "peek: close keys after palette" 'keystroke "w" using command down' 3; shot peek-end
-key "close keys on the tab" 'keystroke "w" using command down' 3
+go t "example.com/?tab=one" "tab, first page"
+go l "example.com/?tab=two" "tab, second page"
+hold tab-back browser-back-control
+front; echo "   $(./ax "$pid" press "Learn more" option)"; sleep 7; seen "PEEK open"; shot peek
+echo "   $(./ax "$pid" press "Domains")"; sleep 6; seen "PEEK second page"
+hold peek-back browser-back-control 0
+shot peek-went-back
+hold peek-forward browser-forward-control 0
+shot peek-went-forward
+key "close the Peek" 'keystroke "w" using command down' 3
+hold tab-back-after browser-back-control 0
+hold tab-forward-after browser-forward-control
+shot end

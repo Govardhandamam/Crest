@@ -42,6 +42,35 @@ case "press":
         for t in [CGEventType.leftMouseDown, .leftMouseUp] { let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: c, mouseButton: .left); if a.count > 4, a[4] == "option" { e?.flags = .maskAlternate }; e?.post(tap: .cghidEventTap); usleep(80000) }
         print("clicked", a[3], c, r.rawValue)
     } else { print("pressed", a[3], str(hit, "AXRole"), get(hit, "AXEnabled") as? Bool ?? false, str(hit, "AXValue"), get(hit, "AXValue") as? Int ?? -1) }
+case "hold":
+    // hold <name> <picture> [row to drag to and let go on]
+    guard let hit = find(app, a[3]) else { print("NOT FOUND", a[3]); exit(0) }
+    var p = CGPoint.zero, z = CGSize.zero
+    if let v = get(hit, "AXPosition") { AXValueGetValue(v as! AXValue, .cgPoint, &p) }
+    if let v = get(hit, "AXSize") { AXValueGetValue(v as! AXValue, .cgSize, &z) }
+    let c = CGPoint(x: p.x + z.width / 2, y: p.y + z.height / 2)
+    func post(_ t: CGEventType, _ at: CGPoint) { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(120000) }
+    print("holding", a[3], c, "enabled", get(hit, "AXEnabled") as? Bool ?? false)
+    post(.mouseMoved, c); post(.leftMouseDown, c); usleep(1_800_000)
+    var rows: [AXUIElement] = []
+    for dy in stride(from: 6.0, through: 60.0, by: 6.0) where rows.isEmpty {
+        var e: AXUIElement?
+        AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(c.x + 14), Float(p.y + z.height + dy), &e)
+        if let e, str(e, "AXRole") == "AXMenuItem", let m = get(e, "AXParent") { rows = kids(m as! AXUIElement) }
+    }
+    for (i, r) in rows.enumerated() { print("ROW", i, str(r, "AXTitle").isEmpty ? "---" : str(r, "AXTitle"), (get(r, "AXEnabled") as? Bool) == true ? "on" : "off", str(r, "AXHelp")) }
+    if rows.isEmpty { print("NO MENU") }
+    let cap = Process(); cap.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); cap.arguments = ["-x", a[4]]; try? cap.run(); cap.waitUntilExit()
+    if a.count > 5, let at = Int(a[5]), rows.indices.contains(at) {
+        var q = CGPoint.zero, w = CGSize.zero
+        if let v = get(rows[at], "AXPosition") { AXValueGetValue(v as! AXValue, .cgPoint, &q) }
+        if let v = get(rows[at], "AXSize") { AXValueGetValue(v as! AXValue, .cgSize, &w) }
+        let t = CGPoint(x: q.x + 40, y: q.y + w.height / 2)
+        post(.leftMouseDragged, CGPoint(x: t.x, y: t.y - 4)); post(.leftMouseDragged, t); usleep(300000); post(.leftMouseUp, t)
+    } else {
+        post(.leftMouseUp, c); usleep(300000)
+        for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap) }
+    }
 case "check":
     var boxes: [AXUIElement] = []
     func gather(_ e: AXUIElement, _ d: Int) { if str(e, "AXRole") == "AXMenuBar" { return }; if str(e, "AXRole") == "AXCheckBox" { boxes.append(e) }; if d < 60 { for k in kids(e) { gather(k, d + 1) } } }

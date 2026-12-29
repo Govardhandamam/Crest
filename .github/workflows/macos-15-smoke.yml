@@ -18,10 +18,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - version: before
-            ref: 47799da5fd651f8686b8b7848f9ef661961def65
           - version: after
-            ref: ${{ github.sha }}
+            ref: 2427c4fa8729620eb681ca5155d3d726e724f6ab
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [before, after]
+        version: [after]
     env:
       VERSION: ${{ matrix.version }}
     steps:
