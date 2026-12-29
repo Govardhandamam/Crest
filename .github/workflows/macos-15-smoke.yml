@@ -9,13 +9,13 @@ on:
       steps: { description: "Which steps file to run", required: true }
       build_run: { description: "The run whose built app to use, or empty to build it", default: "" }
       join: { description: "A full SHA of a reviewed pull request to join onto the commit", default: "" }
-      kind: { description: "mac, webkit, ios or tests", default: "mac" }
+      kind: { description: "mac, webkit, ios, desktop or tests", default: "mac" }
 permissions:
   contents: read
   actions: read
 jobs:
   apple:
-    if: (inputs.kind == 'ios' || inputs.kind == 'tests') && inputs.build_run == ''
+    if: (inputs.kind == 'ios' || inputs.kind == 'tests' || inputs.kind == 'desktop') && inputs.build_run == ''
     runs-on: blacksmith-6vcpu-macos-27
     continue-on-error: true
     timeout-minutes: 60
@@ -69,6 +69,17 @@ jobs:
           run -scheme CrestMobile -destination "platform=iOS Simulator,id=$phone" $only; phone=$?
           echo "mac $mac phone $phone"; [ $mac = 0 ] && [ $phone = 0 ]
         env: { STEPS: "${{ inputs.steps }}" }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: inputs.kind == 'desktop'
+        with: { path: .check, persist-credentials: false }
+      - name: Run the Windows and Linux interface
+        if: inputs.kind == 'desktop'
+        timeout-minutes: 35
+        shell: bash
+        run: mv .check "$RUNNER_TEMP/check" && bash "$RUNNER_TEMP/check/.community-check/desk.sh"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.kind == 'desktop' && !cancelled()
+        with: { name: "pictures-${{ inputs.name }}", path: "${{ runner.temp }}/out", retention-days: 7 }
   touch:
     needs: apple
     if: ${{ !cancelled() && inputs.kind == 'ios' && (needs.apple.result == 'success' || inputs.build_run != '') }}
