@@ -19156,7 +19156,7 @@ index 663d6b50..8ead1471 100644
  
      /// A configuration of the binding's own for a page of `profileID`,
 diff --git a/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift b/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift
-index 67a9dc49..dd4b92a5 100644
+index 67a9dc49..c084fb7d 100644
 --- a/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift
 +++ b/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift
 @@ -35,6 +35,9 @@ final class WebKitEnginePage: EngineHostedPage {
@@ -19210,7 +19210,7 @@ index 67a9dc49..dd4b92a5 100644
 +        self.awaited = nil
 +        if awaited != nil { binding?.report(PageCreated(pageID: id)) }
 +        restore()
-+        if let load = awaited?.load { binding?.run(load) }
++        if let load = awaited?.load, let binding { load.perform(on: binding) }
 +    }
 +
 +    /// Restores what an earlier page of the page's tab kept, once.
