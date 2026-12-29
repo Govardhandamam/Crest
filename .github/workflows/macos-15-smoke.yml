@@ -1,11 +1,16 @@
 name: macOS 15 smoke
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: windows or apps
+        default: windows
 permissions:
   contents: read
 jobs:
   histories:
     name: Tab history files on Windows
+    if: inputs.only == 'windows'
     runs-on: blacksmith-4vcpu-windows-2025
     timeout-minutes: 30
     continue-on-error: true
@@ -30,3 +35,33 @@ jobs:
           for n in 1 2 3 4 5; do one "FullyQualifiedName!~BusyPool"; done
           echo "REFUSED"; grep "failed|" "$T/crest-probe.txt" | cut -c1-300 | head
           echo "DONE"
+  apps:
+    name: App tests ${{ matrix.app }} ${{ matrix.version }}
+    if: inputs.only == 'apps'
+    runs-on: blacksmith-6vcpu-macos-27
+    continue-on-error: true
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [mac, ios]
+        version: [main, "0.14.0"]
+        include:
+          - version: main
+            ref: 381cb82a7b8067ba6668234f6cd4d48ed00255c2
+          - version: "0.14.0"
+            ref: v0.14.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: checks
+          sparse-checkout: .app-tests
+          persist-credentials: false
+      - run: rm -rf .app-tests && cp -R checks/.app-tests . && rm -rf checks
+      - uses: ./.github/actions/prepare-apple-build
+      - run: bash .app-tests/unit.sh ${{ matrix.app }}
+        timeout-minutes: 65
