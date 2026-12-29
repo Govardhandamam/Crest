@@ -1,5 +1,6 @@
 n=$(grep -n '^menu()' "$PWD/.topbar-check/more.sh" | cut -d: -f1)
-source <(head -$((n+1)) "$PWD/.topbar-check/more.sh")
+# The Mac's own bash 3.2 can't source a process substitution.
+head -$((n+1)) "$PWD/.topbar-check/more.sh" > "$RUNNER_TEMP/common.sh"; source "$RUNNER_TEMP/common.sh"
 # Splits the page with a second one.
 split() { key 'keystroke "t" using command down'; esc; page page.html?two
   osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid)" -e 'repeat with m in menu bar items of menu bar 1' -e 'repeat with i in menu items of menu 1 of m' -e 'if name of i is "Split With Next Tab" then' -e 'click i' -e 'return "split"' -e 'end if' -e 'end repeat' -e 'end repeat' -e 'end tell' 2>&1 | tail -1; sleep 2; }
