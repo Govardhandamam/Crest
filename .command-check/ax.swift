@@ -33,7 +33,7 @@ func find(_ e: AXUIElement, _ name: String, _ d: Int = 0) -> AXUIElement? {
 switch a[2] {
 case "press":
     guard let hit = find(app, a[3]) else { print("NOT FOUND", a[3]); exit(0) }
-    var r = AXUIElementPerformAction(hit, "AXPress" as CFString)
+    var r = a.count > 4 ? AXError.failure : AXUIElementPerformAction(hit, "AXPress" as CFString)
     if r != .success {
         var p = CGPoint.zero, z = CGSize.zero
         if let v = get(hit, "AXPosition") { AXValueGetValue(v as! AXValue, .cgPoint, &p) }

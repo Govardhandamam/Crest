@@ -20,6 +20,7 @@ pick() { front; osascript -e "tell application \"System Events\" to tell (first 
 go() { front; se 'keystroke "'"$1"'" using command down' >/dev/null; sleep 1; se "keystroke \"$2\""; sleep 1; se 'key code 36'; sleep 5; seen "$3"; }
 menus() { front; ./ax "$pid" menubar > "menu-$1"; sed "s/^/MENUBAR $1 /" "menu-$1"; }
 clip() { echo "   clipboard: $(pbpaste | head -c 200)"; }
+click() { front; echo "   $(./ax "$pid" press "$2" mouse)"; sleep "${3:-3}"; seen "CLICK $1"; }
 press() { front; echo "   $(./ax "$pid" press "$2")"; sleep "${3:-3}"; seen "PRESS $1"; }
 appmenu() { front; name=$(osascript -e "tell application \"System Events\" to get name of menu bar item 2 of menu bar 1 of (first process whose unix id is $pid)"); pick "$name" "$1" "${2:-3}"; }
 . "$here/steps.sh"
