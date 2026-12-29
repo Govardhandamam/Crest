@@ -5,6 +5,10 @@ q = queue.Queue(); threading.Thread(target=lambda: [q.put(l) for l in p.stdout],
 n = 0
 def send(m): p.stdin.write(json.dumps(m) + "\n"); p.stdin.flush()
 def ax(*a): return subprocess.run(["./ax", pid, *a], capture_output=True, text=True).stdout.strip()
+def shot(name):
+    if name not in ("connect", "clearSiteCookies"): return
+    subprocess.run("screencapture -x a.png; sips -Z 1400 -s format jpeg -s formatOptions 70 a.png --out a.jpg >/dev/null", shell=True)
+    import base64; print("SHOT after-ask-" + name, base64.b64encode(open("a.jpg", "rb").read()).decode())
 def ask(method, params, press=None, wait=25):
     global n; n += 1; send({"jsonrpc": "2.0", "id": n, "method": method, "params": params}); end = time.time() + wait; asked = False
     while time.time() < end:
@@ -12,7 +16,7 @@ def ask(method, params, press=None, wait=25):
         except queue.Empty:
             if press and not asked:
                 d = ax("alert")
-                if "Allow" in d: print("   ALERT", " / ".join(l for l in d.splitlines() if "Static" in l or "Button" in l)[:500]); print("  ", ax("press", press)); asked = True
+                if "Allow" in d: print("   ALERT", " / ".join(l for l in d.splitlines() if "Static" in l or "Button" in l)[:500]); shot(params.get("arguments", {}).get("command", "connect")); print("  ", ax("press", press)); asked = True
             continue
         if r.get("id") == n: return r
     return {"timeout": method, "alert": ax("alert")[:300]}
