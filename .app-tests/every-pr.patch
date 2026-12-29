@@ -207,6 +207,72 @@ index 3fd4c0f0..a3aee2d6 100644
        - name: Remove generated build data
          if: always()
          run: find "$RUNNER_TEMP/crest-build-derived-data" -depth -delete 2>/dev/null || true
+diff --git a/CrestMobileTests/MobileBrowserSidebarReorderPolicyTests.swift b/CrestMobileTests/MobileBrowserSidebarReorderPolicyTests.swift
+index 5c9fde1d..4fe359b6 100644
+--- a/CrestMobileTests/MobileBrowserSidebarReorderPolicyTests.swift
++++ b/CrestMobileTests/MobileBrowserSidebarReorderPolicyTests.swift
+@@ -15,7 +15,7 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
+     /// exactly that: horizontal paging died in every sidebar on screen at once,
+     /// in the floating sidebar and the full-screen tab viewer alike, with no
+     /// lifted row to explain it.
+-    func testAStageNoDragClaimsStopsLockingTheSpaceStrip() async {
++    func testAStageNoDragClaimsStopsLockingTheSpaceStrip() async throws {
+         let fixture = ReorderStagingFixture(
+             stagedLiftExpiration: .milliseconds(10)
+         )
+@@ -23,12 +23,13 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
+         fixture.state.stage(item: fixture.item, section: fixture.section)
+         XCTAssertTrue(fixture.state.hasLiftInFlight)
+ 
+-        await fixture.elapse(.milliseconds(10))
++        // The expiry starts its wait, and ends the stage, in a task of its own.
++        try await waitUntil { fixture.clock.isAwaited }
++        XCTAssertTrue(fixture.state.hasLiftInFlight)
++        fixture.clock.advance(by: .milliseconds(10))
+ 
+-        XCTAssertFalse(
+-            fixture.state.hasLiftInFlight,
+-            "An unpromoted stage is written off, so the strip pages again."
+-        )
++        // An unpromoted stage is written off, so the strip pages again.
++        try await waitUntil { !fixture.state.hasLiftInFlight }
+         XCTAssertFalse(
+             fixture.state.suppressesActivation,
+             "No drag ever happened, so the row stays openable."
+@@ -40,7 +41,7 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
+     @MainActor
+     private struct ReorderStagingFixture {
+         let state: BrowserSidebarReorderState
+-        /// The time a stage's expiry waits on, moved only by `elapse`.
++        /// The time a stage's expiry waits on, moved only by the test.
+         let clock = ManualClock()
+         let section = BrowserSidebarReorderSection.tabs(
+             placement: .current,
+@@ -51,15 +52,6 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
+         let draggedFrame = CGRect(x: 8, y: 110, width: 374, height: 44)
+         let neighbourFrame = CGRect(x: 8, y: 154, width: 374, height: 44)
+ 
+-        /// Lets every expiry already armed start its wait, moves the clock on
+-        /// by `duration`, then lets every expiry it woke run on the main actor
+-        /// before the test reads the state.
+-        func elapse(_ duration: Duration) async {
+-            for _ in 0..<8 { await Task.yield() }
+-            clock.advance(by: duration)
+-            for _ in 0..<8 { await Task.yield() }
+-        }
+-
+         init(
+             stagedLiftExpiration: Duration = BrowserSidebarReorderState.stagedLiftExpiration
+         ) {
+@@ -132,6 +124,8 @@ private final class ManualClock: Clock, @unchecked Sendable {
+ 
+     var now: Instant { lock.withLock { current } }
+     var minimumResolution: Duration { .zero }
++    /// Whether a wait has started that a later time ends.
++    var isAwaited: Bool { lock.withLock { !sleepers.isEmpty } }
+ 
+     // MARK: - Actions - Time
+ 
 diff --git a/CrestShared/Infrastructure/Credentials/CredentialContentBridge.swift b/CrestShared/Infrastructure/Credentials/CredentialContentBridge.swift
 index f0f2dc03..2f93e327 100644
 --- a/CrestShared/Infrastructure/Credentials/CredentialContentBridge.swift
