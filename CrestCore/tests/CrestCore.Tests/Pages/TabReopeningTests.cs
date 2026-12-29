@@ -155,6 +155,96 @@ public sealed class TabReopeningTests : IDisposable {
         Assert.NotEqual(first, elsewhere);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ATabALaunchBringsBackIsNoVisitUntilThePersonGoesSomewhere(bool corePages) {
+        const string shownUrl = "https://shown.example/", behindUrl = "https://behind.example/", readUrl = "https://read.example/";
+        var platform = corePages ? DevicePlatform.Windows : DevicePlatform.Mobile;
+        var fixture = SavedSession();
+        Guid behind, shown;
+        IReadOnlyList<HistoryEntryState> kept;
+        static IReadOnlyList<HistoryEntryState> History(CrestApp app, Guid workspace, Guid space) =>
+            app.Workspace(workspace).Current.Spaces.First(held => held.Id == space).History;
+        {
+            var (app, engine, _, workspace) = Run(platform, fixture.Document["session"]!);
+            using var disposal = app;
+            Launch(app, workspace);
+            (behind, var behindPage) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, behindUrl);
+            Browse(app, engine, behindPage, behindUrl, "Behind");
+            (shown, var shownPage) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, shownUrl);
+            Browse(app, engine, shownPage, shownUrl, "Shown");
+            clock.Now += TimeSpan.FromMinutes(1);
+            // Read last, in a page that is no tab.
+            var read = Guid.NewGuid();
+            app.Send(new OpenPage(read, workspace, fixture.Space, null, window, TransientPresentation.Peek));
+            app.Report(engine, new PageCreated(read));
+            Browse(app, engine, read, readUrl, "Read");
+            app.Send(new ReleasePage(read, KeepsState: false));
+            app.Send(new FinishReopeningPages());
+            Settle(app);
+            kept = History(app, workspace, fixture.Space);
+            Assert.Equal([readUrl, shownUrl, behindUrl], kept.Take(3).Select(entry => entry.Url));
+        }
+        var (relaunched, again, _, reopened) = Run(platform);
+        using var secondDisposal = relaunched;
+        clock.Now += TimeSpan.FromDays(1);
+        Launch(relaunched, reopened);
+        Guid PageFor(Guid tab) {
+            if (relaunched.Pages.All.FirstOrDefault(page => page.TabId == tab) is { } open) return open.Id;
+            var page = Guid.NewGuid();
+            relaunched.Send(new OpenPage(page, reopened, fixture.Space, tab, window));
+            return page;
+        }
+        var (first, second) = (PageFor(shown), PageFor(behind));
+        foreach (var page in new[] { first, second }) relaunched.Report(again, new PageCreated(page));
+        Browse(relaunched, again, first, shownUrl, "Shown today");
+        Browse(relaunched, again, second, behindUrl, "Behind");
+        // Neither moves up or counts, and an entry still takes the page's new title.
+        Assert.Equal(kept.Select(entry => entry.Url == shownUrl ? entry with { Title = "Shown today" } : entry),
+            History(relaunched, reopened, fixture.Space));
+
+        // Loading it again, or going elsewhere, is the person's doing.
+        Browse(relaunched, again, first, shownUrl, "Shown today");
+        Assert.Equal((shownUrl, 2), (History(relaunched, reopened, fixture.Space)[0].Url, History(relaunched, reopened, fixture.Space)[0].VisitCount));
+        Browse(relaunched, again, second, readUrl, "Read");
+        Assert.Equal((readUrl, 2), (History(relaunched, reopened, fixture.Space)[0].Url, History(relaunched, reopened, fixture.Space)[0].VisitCount));
+    }
+
+    [Fact]
+    public void AReturnedTabThatLeadsElsewhereAndOneThePersonLoadsAreVisits() {
+        const string signIn = "https://behind.example/sign-in", shownUrl = "https://shown.example/";
+        var fixture = SavedSession();
+        Guid behind, shown;
+        {
+            var (app, engine, _, workspace) = Run(DevicePlatform.Mobile, fixture.Document["session"]!);
+            using var disposal = app;
+            Launch(app, workspace);
+            (behind, var behindPage) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, "https://behind.example/");
+            Browse(app, engine, behindPage, "https://behind.example/", "Behind");
+            (shown, var shownPage) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, shownUrl);
+            Browse(app, engine, shownPage, shownUrl, "Shown");
+            app.Send(new FinishReopeningPages());
+            Settle(app);
+        }
+        var (relaunched, again, _, reopened) = Run(DevicePlatform.Mobile);
+        using var secondDisposal = relaunched;
+        HistoryEntryState Latest() => relaunched.Workspace(reopened).Current.Spaces.First(held => held.Id == fixture.Space).History[0];
+        Assert.Equal([shown], Asked(Launch(relaunched, reopened)));
+        var redirected = Guid.NewGuid();
+        relaunched.Send(new OpenPage(redirected, reopened, fixture.Space, shown, window));
+        relaunched.Report(again, new PageCreated(redirected));
+        Browse(relaunched, again, redirected, signIn, "Sign in");
+        Assert.Equal((signIn, 1), (Latest().Url, Latest().VisitCount));
+        // The system asks for memory, so the launch leaves the other to the person.
+        relaunched.Send(new ReportMemoryPressure(MemoryPressureLevel.Warning));
+        var picked = Guid.NewGuid();
+        relaunched.Send(new OpenPage(picked, reopened, fixture.Space, behind, window));
+        relaunched.Report(again, new PageCreated(picked));
+        Browse(relaunched, again, picked, "https://behind.example/", "Behind");
+        Assert.Equal(("https://behind.example/", 2), (Latest().Url, Latest().VisitCount));
+    }
+
     [Fact]
     public void ALockedSpacesTabsWaitUntilItIsUnlocked() {
         var session = GuardedSession(withOpenSecondSpace: true);
