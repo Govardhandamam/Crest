@@ -8558,6 +8558,28 @@ index 72d82352..d349d75b 100644
                  let portrait = Self.portraitImage(from: snapshot)
                  guard let data = Self.pngData(from: portrait) else {
                      throw BrowserDeveloperCaptureError.encodingFailed
+diff --git a/CrestMac/Infrastructure/Pages/BrowserPagePool+Commands.swift b/CrestMac/Infrastructure/Pages/BrowserPagePool+Commands.swift
+index 04a795de..38106d20 100644
+--- a/CrestMac/Infrastructure/Pages/BrowserPagePool+Commands.swift
++++ b/CrestMac/Infrastructure/Pages/BrowserPagePool+Commands.swift
+@@ -23,14 +23,10 @@ extension BrowserPagePool {
+     /// `assignment` names, and shows the last; false when none opened.
+     @discardableResult
+     func openLocalDocuments(_ urls: [URL], in assignment: BrowserSpaceRuntimeAssignment) -> Bool {
+-        var selected: URL?
+-        for url in urls where ExternalLocalDocument.accepts(url) {
+-            guard browser.openNewTab(url: url, matching: assignment) != nil else { continue }
+-            selected = url
+-        }
+-        guard let selected else { return false }
++        let documents = urls.filter(ExternalLocalDocument.accepts)
++        let opened = documents.compactMap { browser.openNewTab(url: $0, matching: assignment) }
++        guard !opened.isEmpty else { return false }
+         select()
+-        load(selected)
+         return true
+     }
+ }
 diff --git a/CrestMac/Infrastructure/Pages/BrowserPagePool.swift b/CrestMac/Infrastructure/Pages/BrowserPagePool.swift
 index 01fb6e26..9314148b 100644
 --- a/CrestMac/Infrastructure/Pages/BrowserPagePool.swift
