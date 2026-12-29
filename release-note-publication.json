@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "desktop-new-tab-palette-place",
+    "development": "sidebar-menus-from-the-core",
     "nightly": "desktop-corners-follow-setting"
   }
 }
