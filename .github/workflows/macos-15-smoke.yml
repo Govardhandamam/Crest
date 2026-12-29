@@ -17,7 +17,7 @@ permissions:
 jobs:
   build:
     name: build ${{ matrix.version }}
-    if: inputs.build_run == ''
+    if: inputs.build_run == '' && inputs.script != 'unit'
     runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 60
     continue-on-error: true
@@ -64,7 +64,7 @@ jobs:
   look:
     name: the hiding top bar on ${{ matrix.version }}
     needs: build
-    if: ${{ !cancelled() && ((needs.build.outputs.before == 'true' && needs.build.outputs.after == 'true') || inputs.build_run != '') }}
+    if: ${{ !cancelled() && inputs.script != 'unit' && ((needs.build.outputs.before == 'true' && needs.build.outputs.after == 'true') || inputs.build_run != '') }}
     runs-on: blacksmith-6vcpu-macos-${{ inputs.os }}
     timeout-minutes: 20
     continue-on-error: true
@@ -82,3 +82,29 @@ jobs:
         with: { name: "mac-${{ matrix.version }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
       - run: bash .topbar-check/${{ inputs.script }}.sh
         timeout-minutes: 15
+  apps:
+    name: App tests ${{ matrix.app }}
+    if: inputs.script == 'unit'
+    runs-on: blacksmith-6vcpu-macos-27
+    timeout-minutes: 85
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [mac, ios]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 381cb82a7b8067ba6668234f6cd4d48ed00255c2
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git -c user.name=test -c user.email=test@example.com merge -q --no-edit eeba6aad5c356dc74ab983be049b7ef8180f3484
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: checks
+          sparse-checkout: .app-tests
+          persist-credentials: false
+      - run: rm -rf .app-tests && cp -R checks/.app-tests . && rm -rf checks
+      - uses: ./.github/actions/prepare-apple-build
+      - run: bash .app-tests/unit.sh ${{ matrix.app }}
+        timeout-minutes: 65
