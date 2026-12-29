@@ -1,0 +1,13 @@
+diff --git a/CrestMac/Features/Layout/Components/BrowserLayoutSideContent.swift b/CrestMac/Features/Layout/Components/BrowserLayoutSideContent.swift
+index 7bffef86..5f241734 100644
+--- a/CrestMac/Features/Layout/Components/BrowserLayoutSideContent.swift
++++ b/CrestMac/Features/Layout/Components/BrowserLayoutSideContent.swift
+@@ -183,6 +183,8 @@ struct BrowserLayoutSideContent: View {
+             }
+         }
+         .modifier(BrowserLayoutSpaceInk(context: context, isOn: blendsInk))
++        // A press on a button under the title bar never drags the window.
++        .environment(\.guardsTitleBarInput, isTitleRow)
+         .layoutValue(
+             key: BrowserLayoutColumnFit.Weight.self, value: line.weight)
+     }

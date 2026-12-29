@@ -78,6 +78,19 @@ case "hold":
         post(.leftMouseUp, c); usleep(300000)
         if !rows.isEmpty { for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.post(tap: .cghidEventTap) } }
     }
+case "slip":
+    // slip <name> [points right of its centre]: a quick press that moves before it is let go
+    guard let hit = find(app, a[3]) else { print("NOT FOUND", a[3]); exit(0) }
+    var p = CGPoint.zero, z = CGSize.zero
+    if let v = get(hit, "AXPosition") { AXValueGetValue(v as! AXValue, .cgPoint, &p) }
+    if let v = get(hit, "AXSize") { AXValueGetValue(v as! AXValue, .cgSize, &z) }
+    let c = CGPoint(x: p.x + z.width / 2 + (Double(a[4]) ?? 0), y: p.y + z.height / 2)
+    let number = Int64(Date().timeIntervalSince1970) % 30_000 + 1
+    func post(_ t: CGEventType, _ at: CGPoint) { let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: at, mouseButton: .left); e?.setIntegerValueField(.mouseEventNumber, value: number); e?.post(tap: .cghidEventTap); usleep(40000) }
+    print("slip from", a[3], c, "enabled", get(hit, "AXEnabled") as? Bool ?? false)
+    post(.mouseMoved, c); usleep(300000); post(.leftMouseDown, c)
+    for i in 1...10 { post(.leftMouseDragged, CGPoint(x: c.x + Double(i) * 4, y: c.y + Double(i) * 4)) }
+    post(.leftMouseUp, CGPoint(x: c.x + 40, y: c.y + 40))
 case "check":
     var boxes: [AXUIElement] = []
     func gather(_ e: AXUIElement, _ d: Int) { if str(e, "AXRole") == "AXMenuBar" { return }; if str(e, "AXRole") == "AXCheckBox" { boxes.append(e) }; if d < 60 { for k in kids(e) { gather(k, d + 1) } } }
