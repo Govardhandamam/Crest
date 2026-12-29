@@ -8,6 +8,9 @@ on:
       script:
         description: Which look to take
         default: mac
+      os:
+        description: The macOS to look on
+        default: "26"
 permissions:
   contents: read
   actions: read
@@ -62,7 +65,7 @@ jobs:
     name: the hiding top bar on ${{ matrix.version }}
     needs: build
     if: ${{ !cancelled() && ((needs.build.outputs.before == 'true' && needs.build.outputs.after == 'true') || inputs.build_run != '') }}
-    runs-on: blacksmith-6vcpu-macos-26
+    runs-on: blacksmith-6vcpu-macos-${{ inputs.os }}
     timeout-minutes: 20
     continue-on-error: true
     strategy:
