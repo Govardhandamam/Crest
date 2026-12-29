@@ -16,7 +16,7 @@ now = {}
 for data in rows.values():
     if data is None: continue
     v = json.loads(data)
-    if "127.0.0.1:8123/" in v["url"]: now[v["url"].split("/")[-1]] = [v["visitCount"], v.get("lastVisitedAt")]
+    if "127.0.0.1:812" in v["url"]: now[v["url"].split("/")[-1]] = [v["visitCount"], v.get("lastVisitedAt")]
 asked = collections.Counter(open(web).read().split())
 before = json.load(open("last.json")) if os.path.exists("last.json") else {}
 wrong = 0

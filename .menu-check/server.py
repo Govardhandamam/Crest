@@ -10,4 +10,4 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Cache-Control", "no-store"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
     def log_message(self, *a): pass
 class S(socketserver.ThreadingMixIn, socketserver.TCPServer): daemon_threads = True; allow_reuse_address = True
-S(("127.0.0.1", 8123), H).serve_forever()
+S(("127.0.0.1", int(sys.argv[2]) if len(sys.argv) > 2 else 8123), H).serve_forever()

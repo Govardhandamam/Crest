@@ -1,29 +1,3 @@
-From e5e682a161b27368d92a7c61a13a4fdad0ab78f1 Mon Sep 17 00:00:00 2001
-From: Paul Davis <pauldavis101@gmail.com>
-Date: Tue, 29 Dec 2026 09:37:00 +0000
-Subject: [PATCH] fix(core): count no visit for a tab a launch brings back
-
-A launch loads again the tabs that were loaded when Crest ended, and each
-finished load was recorded as a visit. The tab's address moved to the top of
-History, gained a visit at every start, and climbed in address suggestions.
-
-The core now knows which pages bring a tab back as Crest starts. The first
-document such a page finishes at the tab's own address is no visit; its entry
-only takes the page's title. Loading it again, being sent elsewhere, or loading
-a tab the launch left unloaded still counts.
-
-Signed-off-by: Paul Davis <pauldavis101@gmail.com>
----
- .../Pages/Events/NavigationFinished.cs        |  5 +-
- .../Application/Pages/Intents/OpenPage.cs     |  5 +-
- .../src/CrestCore/Application/Pages/Page.cs   | 13 +++
- .../CrestCore/Application/Pages/PageEdit.cs   |  9 +-
- .../Application/Pages/TabReopening.cs         | 16 +++-
- .../Pages/TabReopeningTests.cs                | 90 +++++++++++++++++++
- .../changes/reopened-tabs-no-visits.json      |  9 ++
- 7 files changed, 139 insertions(+), 8 deletions(-)
- create mode 100644 Documentation/ReleaseNotes/changes/reopened-tabs-no-visits.json
-
 diff --git a/CrestCore/src/CrestCore/Application/Pages/Events/NavigationFinished.cs b/CrestCore/src/CrestCore/Application/Pages/Events/NavigationFinished.cs
 index a48ebf953..a81e600b3 100644
 --- a/CrestCore/src/CrestCore/Application/Pages/Events/NavigationFinished.cs
@@ -71,7 +45,7 @@ index e5667287c..dbd33e882 100644
          var restore = TabId is { } tabId ? pages.Kept.TakeState(WorkspaceId, space, tabId, engine.Kind) : null;
          if (restore is not null) page.Restoring(restore.Url);
 diff --git a/CrestCore/src/CrestCore/Application/Pages/Page.cs b/CrestCore/src/CrestCore/Application/Pages/Page.cs
-index 704f352f6..24da66aa0 100644
+index 704f352f6..4a609ba6e 100644
 --- a/CrestCore/src/CrestCore/Application/Pages/Page.cs
 +++ b/CrestCore/src/CrestCore/Application/Pages/Page.cs
 @@ -253,6 +253,14 @@ internal sealed class Page {
@@ -79,7 +53,7 @@ index 704f352f6..24da66aa0 100644
      public bool RecordsMove { get; private set; }
  
 +    /// The address the page brings back as Crest starts, until a document
-+    /// finishes in it.
++    /// finishes in it or it loads again after a failure.
 +    private string? returned;
 +
 +    /// Whether the record the page began last is a visit, rather than what its
@@ -89,7 +63,16 @@ index 704f352f6..24da66aa0 100644
      /// The document's record, while its title follows the page's: the title
      /// it last gave the tab and history, empty when the page had none, when
      /// it was recorded, and how often its visit took a later title.
-@@ -485,6 +493,8 @@ internal sealed class Page {
+@@ -436,6 +444,8 @@ internal sealed class Page {
+     /// commits: a download, an empty answer or a stopped load never does.
+     public void Begin(string url) {
+         isLeaving = true;
++        // What the launch asked for failed, so this load is a new one.
++        if (failure is not null) returned = null;
+         if (requested is { } request) requested = Answers(url, request.Url) ? request with { Began = true } : null;
+     }
+ 
+@@ -485,6 +495,8 @@ internal sealed class Page {
          DocumentAddress = url;
          isRecorded = true;
          record = (title, now, 0);
@@ -98,7 +81,15 @@ index 704f352f6..24da66aa0 100644
          return true;
      }
  
-@@ -603,6 +613,9 @@ internal sealed class Page {
+@@ -544,6 +556,7 @@ internal sealed class Page {
+     /// for starts crash recovery over.
+     public void Load(string url, bool byPage = false) {
+         if (StartPageAddress is not null && !IsStartPageAddress(url)) StartPageAddress = null;
++        if (failure is not null) returned = null;
+         failure = null;
+         httpFallback = null;
+         crashes = 0;
+@@ -603,6 +616,9 @@ internal sealed class Page {
          shown = shown with { PendingUrl = url };
      }
  
@@ -138,20 +129,21 @@ index 3c0a91dae..3507a5fa6 100644
      public override IEnumerable<Change> Announced(Guid workspaceId) => [new NavigationRecorded(PageId, workspaceId, SpaceId, TabId, Url)];
  
 diff --git a/CrestCore/src/CrestCore/Application/Pages/TabReopening.cs b/CrestCore/src/CrestCore/Application/Pages/TabReopening.cs
-index 581c1b8e6..24c78b61d 100644
+index 581c1b8e6..759cecee0 100644
 --- a/CrestCore/src/CrestCore/Application/Pages/TabReopening.cs
 +++ b/CrestCore/src/CrestCore/Application/Pages/TabReopening.cs
-@@ -44,6 +44,9 @@ internal sealed class TabReopening {
+@@ -44,6 +44,10 @@ internal sealed class TabReopening {
      private readonly List<LoadedTab> waiting;
      private readonly Dictionary<LoadedTab, Load> loading = [];
  
-+    /// The tabs the launch loads again that no page has opened for yet.
++    /// The tabs whose next page is the launch's doing: those it loads again
++    /// and the ones its windows open on, until a page opens for them.
 +    private readonly HashSet<LoadedTab> returning;
 +
      /// The windows this launch reopens, and those ready to load tabs.
      private readonly IReadOnlySet<Guid> expected;
      private readonly HashSet<Guid> ready = [];
-@@ -65,6 +68,7 @@ internal sealed class TabReopening {
+@@ -65,6 +69,7 @@ internal sealed class TabReopening {
          ArgumentNullException.ThrowIfNull(device);
          this.device = device;
          waiting = [.. device.LoadedTabs];
@@ -159,9 +151,33 @@ index 581c1b8e6..24c78b61d 100644
          expected = device.SavedWindowsForLaunch().ToHashSet();
      }
  
-@@ -96,7 +100,17 @@ internal sealed class TabReopening {
+@@ -76,7 +81,8 @@ internal sealed class TabReopening {
+     /// again if `reopens`. Throws `StorageException` when the device store
+     /// cannot say so.
+     internal void Begin(bool reopens, CoreTurn turn) {
+-        if (!reopens || HoldsBack) Stop();
++        if (!reopens) Stop();
++        else if (HoldsBack) waiting.Clear();
+         device.BeginReopeningPages();
+         begun = true;
+         settled = false;
+@@ -91,12 +97,30 @@ internal sealed class TabReopening {
+     /// one, hosts none of them.
+     internal void Ready(Guid windowId) {
+         if (device.OpenWindow(windowId)?.WorkspaceId != device.PersistentWorkspace) return;
+-        if (HoldsBack || !(device.PersistentPreferences() ?? AppPreferences.Default).ReopensLoadedTabs) Stop();
++        if (HoldsBack || !(device.PersistentPreferences() ?? AppPreferences.Default).ReopensLoadedTabs) StopBehind(windowId);
+         ready.Add(windowId);
      }
  
++    /// Only the tabs the windows show load, so any other the person opens
++    /// later is their doing. A window still to come has its say then.
++    private void StopBehind(Guid windowId) {
++        waiting.Clear();
++        returning.RemoveWhere(tab => (tab.WindowId == windowId || !expected.Contains(tab.WindowId)) && !loading.ContainsKey(tab)
++            && !(device.PersistentWorkspace is { } workspaceId && device.Shows(workspaceId, tab.SpaceId, tab.TabId)));
++    }
++
      /// The tabs still waiting stay unloaded.
 -    internal void Stop() => waiting.Clear();
 +    internal void Stop() {
@@ -170,8 +186,8 @@ index 581c1b8e6..24c78b61d 100644
 +    }
 +
 +    /// Whether a page opening for `tabId` in `windowId` brings back what the
-+    /// tab showed when Crest ended. True once for each tab the launch loads
-+    /// again: a page it opens later is the person's doing.
++    /// tab showed when Crest ended. True once for each tab the launch loads:
++    /// a page it opens later is the person's doing.
 +    internal bool Returns(Guid workspaceId, Guid windowId, Guid tabId) => workspaceId == device.PersistentWorkspace
 +        && returning.RemoveWhere(tab => tab.TabId == tabId
 +            && (device.Platform.SharesPagesAcrossWindows || tab.WindowId == windowId)) > 0;
@@ -179,10 +195,10 @@ index 581c1b8e6..24c78b61d 100644
      #endregion
  
 diff --git a/CrestCore/tests/CrestCore.Tests/Pages/TabReopeningTests.cs b/CrestCore/tests/CrestCore.Tests/Pages/TabReopeningTests.cs
-index 5fec0bcc7..e29247cf3 100644
+index 5fec0bcc7..788aee5e7 100644
 --- a/CrestCore/tests/CrestCore.Tests/Pages/TabReopeningTests.cs
 +++ b/CrestCore/tests/CrestCore.Tests/Pages/TabReopeningTests.cs
-@@ -155,6 +155,96 @@ public sealed class TabReopeningTests : IDisposable {
+@@ -155,6 +155,165 @@ public sealed class TabReopeningTests : IDisposable {
          Assert.NotEqual(first, elsewhere);
      }
  
@@ -276,6 +292,75 @@ index 5fec0bcc7..e29247cf3 100644
 +        Assert.Equal(("https://behind.example/", 2), (Latest().Url, Latest().VisitCount));
 +    }
 +
++    [Fact]
++    public void AReturnedTabLoadedAgainAfterItFailedIsAVisit() {
++        const string url = "https://offline.example/";
++        var fixture = SavedSession();
++        Guid tab;
++        {
++            var (app, engine, _, workspace) = Run(DevicePlatform.Windows, fixture.Document["session"]!);
++            using var disposal = app;
++            Launch(app, workspace);
++            (tab, var page) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, url);
++            Browse(app, engine, page, url, "Offline");
++            app.Send(new FinishReopeningPages());
++            Settle(app);
++        }
++        var (relaunched, again, _, reopened) = Run(DevicePlatform.Windows);
++        using var secondDisposal = relaunched;
++        HistoryEntryState Entry() => relaunched.Workspace(reopened).Current.Spaces.First(held => held.Id == fixture.Space)
++            .History.First(entry => entry.Url == url);
++        Launch(relaunched, reopened);
++        var returned = Assert.Single(relaunched.Pages.All, page => page.TabId == tab).Id;
++        relaunched.Report(again, new PageCreated(returned));
++        relaunched.Report(again, new NavigationStarted(returned, url, SameDocument: false));
++        relaunched.Report(again, new NavigationFailed(returned, new PageFailure(NavigationError.CannotFindServer, url, ReplacedDocument: true, "net", -105)));
++        Assert.Equal(1, Entry().VisitCount);
++        // The engine reloads it, which the core hears of only as a new navigation.
++        Browse(relaunched, again, returned, url, "Offline");
++        Assert.Equal(2, Entry().VisitCount);
++    }
++
++    [Theory]
++    [InlineData(true)]
++    [InlineData(false)]
++    public void TheTabAWindowOpensOnIsNoVisitWhenNoOtherLoads(bool heldBack) {
++        const string frontUrl = "https://front.example/", behindUrl = "https://behind.example/";
++        var fixture = SavedSession();
++        Guid front, behind;
++        {
++            var (app, engine, _, workspace) = Run(DevicePlatform.Windows, fixture.Document["session"]!);
++            using var disposal = app;
++            Launch(app, workspace);
++            if (!heldBack) app.Send(new SetAppPreferences(workspace, AppPreferences.Default with { ReopensLoadedTabs = false }));
++            (behind, var behindPage) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, behindUrl);
++            Browse(app, engine, behindPage, behindUrl, "Behind");
++            (front, var frontPage) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, frontUrl);
++            Browse(app, engine, frontPage, frontUrl, "Front");
++            // Held back, Crest ends before the launch settles.
++            if (!heldBack) app.Send(new FinishReopeningPages());
++            Settle(app);
++        }
++        var (relaunched, again, _, reopened) = Run(DevicePlatform.Windows);
++        using var secondDisposal = relaunched;
++        int Visits(string url) => relaunched.Workspace(reopened).Current.Spaces.First(held => held.Id == fixture.Space)
++            .History.First(entry => entry.Url == url).VisitCount;
++        void Open(Guid tab, string url) {
++            var page = Guid.NewGuid();
++            relaunched.Send(new RestoreTabPage(page, reopened, fixture.Space, tab, window));
++            relaunched.Report(again, new PageCreated(page));
++            Browse(relaunched, again, page, url, "Page");
++        }
++        Launch(relaunched, reopened);
++        Assert.Empty(relaunched.Pages.All);
++        Assert.Equal(front, relaunched.Device.OpenWindow(window)!.Tab(fixture.Space));
++        Open(front, frontUrl);
++        Assert.Equal(1, Visits(frontUrl));
++        relaunched.Send(new ShowTab(window, fixture.Space, behind));
++        Open(behind, behindUrl);
++        Assert.Equal(2, Visits(behindUrl));
++    }
++
      [Fact]
      public void ALockedSpacesTabsWaitUntilItIsUnlocked() {
          var session = GuardedSession(withOpenSecondSpace: true);
@@ -294,6 +379,3 @@ index 000000000..cd842cea3
 +    }
 +  ]
 +}
--- 
-2.43.0
-
