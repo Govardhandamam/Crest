@@ -1,0 +1,4 @@
+a site=down a;launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8124/golf@@;wait=5;shot=error;dump=error;site=up a;site=mark first load failed, Command-R;command=r;wait=5;shot=after;dump=after
+c site=down c;launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8124/india@@;wait=5;site=up c;site=mark first load failed, the Reload button;tap=reload-control;wait=5;shot=after
+d site=up d;launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8124/alpha@@;wait=5;site=down d;command=l;wait=1;type=http://127.0.0.1:8124/bravo@@;wait=5;shot=error;site=up d2;site=mark another site failed over a loaded page, Command-R;command=r;wait=5;shot=after
+f site=up f;launch=CREST_SHOWCASE_SESSION;tap=new-tab;wait=2;type=http://127.0.0.1:8124/juliet@@;wait=5;site=down f;site=mark loaded page, site goes down, Command-R;command=r;wait=5;site=up f2;site=mark loaded page, site is back, Command-R;command=r;wait=5;shot=after

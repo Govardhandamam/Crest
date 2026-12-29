@@ -1,0 +1,27 @@
+"""A made-up site on port 8124 that /tmp/menu/site turns on and off. Prints what it was asked for."""
+import http.server, os, socketserver, sys, threading, time
+def say(*a): print("SITE", *a, flush=True)
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        name = self.path.strip("/")
+        if "." in name or "icon" in name: self.send_response(404); self.end_headers(); return
+        say("asked for", name, "cache-control=" + str(self.headers.get("Cache-Control")))
+        if name == "slow": time.sleep(25)
+        body = f"<!doctype html><title>{name}</title><body style='font:600 44px system-ui;padding:60px'>{name}".encode()
+        try:
+            self.send_response(200); self.send_header("Content-Type", "text/html"); self.send_header("Cache-Control", "no-store"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+        except OSError: pass
+    def log_message(self, *a): pass
+class S(socketserver.ThreadingMixIn, socketserver.TCPServer): daemon_threads = True; allow_reuse_address = True
+server, seen = None, None
+os.makedirs("/tmp/menu", exist_ok=True)
+while True:
+    try: want = open("/tmp/menu/site").read().strip()
+    except OSError: want = ""
+    if want and want != seen:
+        seen = want; word, _, rest = want.partition(" ")
+        if word == "up" and not server:
+            server = S(("127.0.0.1", 8124), H); threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .05}, daemon=True).start()
+        if word == "down" and server: server.shutdown(); server.server_close(); server = None
+        say("--", want)
+    time.sleep(.1)
