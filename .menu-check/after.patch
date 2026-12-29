@@ -5309,10 +5309,18 @@ index 414182de..a446fd52 100644
          if call.link.observedPages[tabID] != page.enginePage.id, page.enginePage.observeActivity(true) {
              call.link.observedPages[tabID] = page.enginePage.id
 diff --git a/CrestMac/App/BrowserMacApplication+WindowRequests.swift b/CrestMac/App/BrowserMacApplication+WindowRequests.swift
-index 481b639c..a384a3a1 100644
+index 481b639c..7db2638d 100644
 --- a/CrestMac/App/BrowserMacApplication+WindowRequests.swift
 +++ b/CrestMac/App/BrowserMacApplication+WindowRequests.swift
-@@ -123,10 +123,9 @@ extension BrowserMacApplication {
+@@ -46,7 +46,6 @@ extension BrowserMacApplication {
+         else { return false }
+         uncover(host)
+         host.pages.select()
+-        host.pages.load(url)
+         host.chrome.dismissCommandPalette()
+         return true
+     }
+@@ -123,10 +122,9 @@ extension BrowserMacApplication {
          let pools = [pages] + windowCoordinator.openWindowPages
          // Reading each resident page's session state has to happen while the
          // pages are still resident.
@@ -5514,6 +5522,18 @@ index 5d7eb9e5..cf11b6ff 100644
 +    /// engine that runs none.
 +    var extensionMenuAnswers: (any BrowserExtensionMenuAnswering)? { get }
  }
+diff --git a/CrestMac/App/Shell/BrowserMacWindows.swift b/CrestMac/App/Shell/BrowserMacWindows.swift
+index 26e96d53..37b7800e 100644
+--- a/CrestMac/App/Shell/BrowserMacWindows.swift
++++ b/CrestMac/App/Shell/BrowserMacWindows.swift
+@@ -434,7 +434,6 @@ final class BrowserMacWindows {
+         openPrivateWindow()
+         guard application.privateBrowser.openNewTab(url: url) != nil else { return }
+         application.privatePages.select()
+-        application.privatePages.load(url)
+     }
+ 
+     /// Opens Settings at `destination` for `space`, in the browser window
 diff --git a/CrestMac/DesignSystem/Components/CoreAppKitMenu.swift b/CrestMac/DesignSystem/Components/CoreAppKitMenu.swift
 new file mode 100644
 index 00000000..335bdc18
@@ -5704,6 +5724,31 @@ index e01d71a7..2b83f8db 100644
 -        presentSpaceSettings(for: BrowserSpaceRuntimeAssignment(space: space), intent: .newSpace)
 -    }
  }
+diff --git a/CrestMac/Features/Browser/BrowserRootView/Models/BrowserRootModel.swift b/CrestMac/Features/Browser/BrowserRootView/Models/BrowserRootModel.swift
+index 4c52ed4b..371ed367 100644
+--- a/CrestMac/Features/Browser/BrowserRootView/Models/BrowserRootModel.swift
++++ b/CrestMac/Features/Browser/BrowserRootView/Models/BrowserRootModel.swift
+@@ -268,18 +268,10 @@ extension BrowserRootModel {
+     }
+ 
+     /// Loads what the person typed, which the core resolves by the Space's
+-    /// address rules. A native Settings or Getting Started tab has no page:
+-    /// the core gives it the address first, and selection builds its page and
+-    /// loads it there.
++    /// address rules.
+     func submitAddress() {
+         let input = address
+-        if browser.shownTab?.surface.showsPage == false {
+-            guard browser.navigateSelectedTab(to: input) else { return }
+-            pages.select()
+-        } else {
+-            pages.select()
+-            guard pages.navigate(to: input) else { return }
+-        }
++        guard pages.navigateShownTab(to: input) else { return }
+         address = (selectedPage?.live.displayURL ?? browser.shownTab?.address)?.absoluteString ?? input
+         isAddressEditing = false
+         AddressFocusAction.resign(in: pages.presentationWindow)
 diff --git a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCaptureTools.swift b/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCaptureTools.swift
 index ba1cdbdc..c2d8c136 100644
 --- a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperCaptureTools.swift
@@ -5740,7 +5785,7 @@ index fbf533a4..c836b341 100644
          }
          .textFieldStyle(.roundedBorder)
 diff --git a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperToolbar.swift b/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperToolbar.swift
-index 6fdd0b4f..878c7d4b 100644
+index 6fdd0b4f..27a397bf 100644
 --- a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperToolbar.swift
 +++ b/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperToolbar.swift
 @@ -7,6 +7,9 @@ struct BrowserDeveloperToolbar: View {
@@ -5823,6 +5868,21 @@ index 6fdd0b4f..878c7d4b 100644
      // MARK: - Actions - Address
  
      private func synchronizeAddress() {
+@@ -114,12 +120,8 @@ struct BrowserDeveloperToolbar: View {
+     /// address rules.
+     private func navigate() {
+         let input = address
+-        if pages.activePage === page {
+-            browser.navigateSelectedTab(to: input)
+-            guard pages.navigate(to: input) else { return }
+-        } else {
+-            guard page.corePage.navigate(to: input) else { return }
+-        }
++        guard pages.activePage === page ? pages.navigateShownTab(to: input) : page.corePage.navigate(to: input)
++        else { return }
+         synchronizeAddress()
+     }
+ }
 diff --git a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperViewportMenu.swift b/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperViewportMenu.swift
 index bfad9eb4..7208f1ea 100644
 --- a/CrestMac/Features/Browser/Components/BrowserDeveloperToolbar/BrowserDeveloperViewportMenu.swift
@@ -7843,7 +7903,7 @@ index b19c94c0..b4b2b9ab 100644
              isLoading: { pages.activePage?.live.isLoading == true },
              hasActivePage: { pages.activePage != nil },
 diff --git a/CrestMac/Features/Sidebar/Support/BrowserSidebarUtilityCoordinator+PagePool.swift b/CrestMac/Features/Sidebar/Support/BrowserSidebarUtilityCoordinator+PagePool.swift
-index 96ccb529..950e51c7 100644
+index 96ccb529..73439035 100644
 --- a/CrestMac/Features/Sidebar/Support/BrowserSidebarUtilityCoordinator+PagePool.swift
 +++ b/CrestMac/Features/Sidebar/Support/BrowserSidebarUtilityCoordinator+PagePool.swift
 @@ -4,8 +4,8 @@ extension BrowserSidebarUtilityCoordinator {
@@ -7857,7 +7917,12 @@ index 96ccb529..950e51c7 100644
      /// rather than read once, so each closure works against the session as it
      /// stands when the reader taps.
      init(
-@@ -28,12 +28,6 @@ extension BrowserSidebarUtilityCoordinator {
+@@ -23,17 +23,10 @@ extension BrowserSidebarUtilityCoordinator {
+                     guard browser.openLink(url, matching: assignment) != nil
+                     else { return }
+                     pages.select()
+-                    pages.load(url)
+                 },
                  selectRestoredTab: { tabID in
                      browser.selectTab(tabID)
                      pages.select()
@@ -8494,7 +8559,7 @@ index 72d82352..d349d75b 100644
                  guard let data = Self.pngData(from: portrait) else {
                      throw BrowserDeveloperCaptureError.encodingFailed
 diff --git a/CrestMac/Infrastructure/Pages/BrowserPagePool.swift b/CrestMac/Infrastructure/Pages/BrowserPagePool.swift
-index 01fb6e26..c2d3f5c1 100644
+index 01fb6e26..9314148b 100644
 --- a/CrestMac/Infrastructure/Pages/BrowserPagePool.swift
 +++ b/CrestMac/Infrastructure/Pages/BrowserPagePool.swift
 @@ -50,6 +50,7 @@ final class BrowserPagePool:
@@ -8750,7 +8815,28 @@ index 01fb6e26..c2d3f5c1 100644
              runtime.routingWindowID == windowID || !publishesPageMetadataCentrally
          }
      }
-@@ -753,7 +677,7 @@ final class BrowserPagePool:
+@@ -631,20 +555,6 @@ final class BrowserPagePool:
+         releasePrivateBrowsingData(in: spaces)
+     }
+ 
+-    /// Asks the core to load what the person typed or chose in the page the
+-    /// window shows. False when there is none or a rule refused it.
+-    @discardableResult
+-    func navigate(to input: String) -> Bool {
+-        activePage?.corePage.navigate(to: input) ?? false
+-    }
+-
+-    /// Asks the core to load `url`, an address Crest already holds, in the
+-    /// page the window shows. False when there is none or a rule refused it.
+-    @discardableResult
+-    func load(_ url: URL) -> Bool {
+-        activePage?.corePage.load(url) ?? false
+-    }
+-
+     /// The cards a visited-link restyle applies to.
+     ///
+     /// Every presented member, not only the focused one: a link followed in one
+@@ -753,7 +663,7 @@ final class BrowserPagePool:
      /// Peek's page goes with what shows it, which the core closes.
      func releaseEngineClosedPage(_ page: BrowserPage) {
          guard let tabID = tabID(for: page) else { return }
@@ -8759,7 +8845,7 @@ index 01fb6e26..c2d3f5c1 100644
      }
  
      // MARK: - Actions - Peek
-@@ -976,51 +900,18 @@ final class BrowserPagePool:
+@@ -976,51 +886,18 @@ final class BrowserPagePool:
          reload(.fromOrigin)
      }
  
@@ -8817,7 +8903,7 @@ index 01fb6e26..c2d3f5c1 100644
      /// A page the core opens for `tabID` in `space`, or for a transient
      /// request presenting as `presentation`, on the engine the core chooses,
      /// which is `opener`'s when another page opened it. With `opened`, the
-@@ -1072,7 +963,7 @@ final class BrowserPagePool:
+@@ -1072,7 +949,7 @@ final class BrowserPagePool:
              },
              openPeek: { [weak routing] in routing?.pool?.presentPeek($0) },
              handleLinkDrag: { [weak routing] in routing?.pool?.transientBrowsing?.handleLinkDrag($0) },
@@ -8826,7 +8912,7 @@ index 01fb6e26..c2d3f5c1 100644
              linkDestinationHost: linkDestinationHost
          )
          page.setPrivateBrowsing(workspaceKind.isPrivate)
-@@ -1093,39 +984,17 @@ final class BrowserPagePool:
+@@ -1093,39 +970,17 @@ final class BrowserPagePool:
          }
      }
  
@@ -9098,7 +9184,7 @@ index b530d63a..1043633a 100644
      }
  
 diff --git a/CrestMobile/App/MobileBrowserWindowScene/Models/MobileBrowserWindowSceneModel.swift b/CrestMobile/App/MobileBrowserWindowScene/Models/MobileBrowserWindowSceneModel.swift
-index 9cc49379..48716286 100644
+index 9cc49379..66fee19c 100644
 --- a/CrestMobile/App/MobileBrowserWindowScene/Models/MobileBrowserWindowSceneModel.swift
 +++ b/CrestMobile/App/MobileBrowserWindowScene/Models/MobileBrowserWindowSceneModel.swift
 @@ -76,7 +76,6 @@ final class MobileBrowserWindowSceneModel {
@@ -9121,6 +9207,24 @@ index 9cc49379..48716286 100644
          self.browser = browser
          self.navigation = navigation
          self.pages = pages
+@@ -200,7 +198,7 @@ final class MobileBrowserWindowSceneModel {
+         if let space = privateBrowser.shownSpace ?? privateBrowser.spaceModels.first,
+             privateBrowser.openNewTab(url: url, matching: BrowserSpaceRuntimeAssignment(space: space)) != nil
+         {
+-            privatePages.selectAndNavigate(to: url.absoluteString)
++            privatePages.select()
+             privateNavigation.selectTab()
+         }
+         return destination
+@@ -243,7 +241,7 @@ final class MobileBrowserWindowSceneModel {
+             transientBrowsing.presentQuickWindow(BrowserQuickWindowRequest(url: url, spaceAssignment: assignment))
+         } else {
+             guard browser.openLink(url, matching: assignment) != nil else { return false }
+-            pages.selectAndNavigate(to: url.absoluteString)
++            pages.select()
+             navigation.selectTab()
+         }
+         navigation.showOutsideLink()
 @@ -279,7 +277,6 @@ final class MobileBrowserWindowSceneModel {
              windowAnchor: windowAnchor
          )
@@ -9332,8 +9436,21 @@ index 9069b249..18305c8c 100644
              ending
          } label: {
              Label {
+diff --git a/CrestMobile/Features/Browser/MobileBrowserRootView/Models/MobileBrowserRootModel+Commands.swift b/CrestMobile/Features/Browser/MobileBrowserRootView/Models/MobileBrowserRootModel+Commands.swift
+index 587d71bb..8506a894 100644
+--- a/CrestMobile/Features/Browser/MobileBrowserRootView/Models/MobileBrowserRootModel+Commands.swift
++++ b/CrestMobile/Features/Browser/MobileBrowserRootView/Models/MobileBrowserRootModel+Commands.swift
+@@ -28,7 +28,7 @@ extension MobileBrowserRootModel {
+             guard browser.openNewTab(url: url, matching: BrowserSpaceRuntimeAssignment(space: space)) != nil else {
+                 return
+             }
+-            pages.selectAndNavigate(to: url.absoluteString)
++            pages.select()
+             navigation.selectTab()
+         }
+     }
 diff --git a/CrestMobile/Features/Browser/MobileBrowserRootView/Models/MobileBrowserRootModel.swift b/CrestMobile/Features/Browser/MobileBrowserRootView/Models/MobileBrowserRootModel.swift
-index e16df1d6..b7a77409 100644
+index e16df1d6..6ee8bce5 100644
 --- a/CrestMobile/Features/Browser/MobileBrowserRootView/Models/MobileBrowserRootModel.swift
 +++ b/CrestMobile/Features/Browser/MobileBrowserRootView/Models/MobileBrowserRootModel.swift
 @@ -150,7 +150,7 @@ extension MobileBrowserRootModel {
@@ -9345,6 +9462,22 @@ index e16df1d6..b7a77409 100644
      func reconcileResidentPages() {
          pages.reconcile()
      }
+@@ -246,13 +246,11 @@ extension MobileBrowserRootModel {
+     }
+ 
+     /// Loads what the person typed, which the core resolves by the Space's
+-    /// address rules. A native Settings or Getting Started tab takes the
+-    /// address first, so a page can open for it. False when a rule refused it.
++    /// address rules. False when a rule refused it.
+     @discardableResult
+     func submitAddress() -> Bool {
+         let input = address
+-        browser.navigateSelectedTab(to: input)
+-        guard pages.selectAndNavigate(to: input) else { return false }
++        guard pages.navigateShownTab(to: input) else { return false }
+         address = (selectedPage?.live.displayURL ?? browser.shownTab?.address)?.absoluteString ?? input
+         navigation.selectTab()
+         return true
 diff --git a/CrestMobile/Features/Chrome/Components/BrowserNavigationHistoryMenu.swift b/CrestMobile/Features/Chrome/Components/BrowserNavigationHistoryMenu.swift
 index 70aded5d..ed809035 100644
 --- a/CrestMobile/Features/Chrome/Components/BrowserNavigationHistoryMenu.swift
@@ -10419,7 +10552,7 @@ index c78ea7cb..ec8e2e1f 100644
          userActivityHandler = handler
          scriptBridges.install(BrowserUserActivityBridge.self) { [weak self] _ in
 diff --git a/CrestMobile/Infrastructure/WebKit/MobileBrowserPageStore.swift b/CrestMobile/Infrastructure/WebKit/MobileBrowserPageStore.swift
-index d710c30b..885833e9 100644
+index d710c30b..12aa74b1 100644
 --- a/CrestMobile/Infrastructure/WebKit/MobileBrowserPageStore.swift
 +++ b/CrestMobile/Infrastructure/WebKit/MobileBrowserPageStore.swift
 @@ -29,9 +29,9 @@ final class MobileBrowserPageStore:
@@ -10483,7 +10616,7 @@ index d710c30b..885833e9 100644
              linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
              openModifiedLink: { url, spaceID, selecting in
                  browser.openModifiedLink(url, in: spaceID, selecting: selecting)
-@@ -214,77 +209,35 @@ final class MobileBrowserPageStore:
+@@ -214,77 +209,26 @@ final class MobileBrowserPageStore:
      /// Shows what the scene asks over its own window.
      var dialogPresenter: MobileBrowserDialogPresenter { MobileBrowserDialogPresenter(in: windowAnchor) }
  
@@ -10499,22 +10632,19 @@ index d710c30b..885833e9 100644
          reconcileCredentialAccess()
      }
  
-     /// Presents what the scene shows and asks the core to load what the
+-    /// Presents what the scene shows and asks the core to load what the
 -    /// person typed or chose in its page, instead of the tab's own address.
 -    /// False when there is no page or a rule refused the load.
-+    /// person typed or chose in its page. False when there is no page or a
-+    /// rule refused the load.
-     @discardableResult
-     func selectAndNavigate(to input: String, at time: Date = .now) -> Bool {
+-    @discardableResult
+-    func selectAndNavigate(to input: String, at time: Date = .now) -> Bool {
 -        defer { reconcileCredentialAccess() }
 -        guard prepareSelectedPage(at: time, loadsInitialURL: false) else {
 -            deactivatePagePresentation()
 -            return false
 -        }
-+        select(at: time)
-         return activePage?.corePage.navigate(to: input) ?? false
-     }
- 
+-        return activePage?.corePage.navigate(to: input) ?? false
+-    }
+-
 -    /// Starts the original request in its newly registered tab, independently
 -    /// of whether the shared focus policy selects it, on the engine of page
 -    /// `opener`, which followed the link.
@@ -10574,7 +10704,7 @@ index d710c30b..885833e9 100644
          activate(page, presenting: presented)
          return true
      }
-@@ -296,35 +249,17 @@ final class MobileBrowserPageStore:
+@@ -296,35 +240,17 @@ final class MobileBrowserPageStore:
          return members.contains(tab.id) ? members : [tab.id]
      }
  
@@ -10615,7 +10745,7 @@ index d710c30b..885833e9 100644
      }
  
      /// The resident page of a presented card, once its Space and profile are
-@@ -381,6 +316,11 @@ final class MobileBrowserPageStore:
+@@ -381,6 +307,11 @@ final class MobileBrowserPageStore:
      /// split open has to take every card away, and half a split left on screen
      /// would be the privacy failure the gate exists to prevent.
      func deactivatePagePresentation() {
@@ -10627,7 +10757,7 @@ index d710c30b..885833e9 100644
          guard activePage != nil || !presentedTabIDs.isEmpty else { return }
          presentedTabIDs = []
          self.activePage = nil
-@@ -524,62 +464,16 @@ final class MobileBrowserPageStore:
+@@ -524,62 +455,16 @@ final class MobileBrowserPageStore:
          dialogPresenter.openDownloadedFile(at: destinationURL, in: destination)
      }
  
@@ -10696,7 +10826,7 @@ index d710c30b..885833e9 100644
      }
  
      /// Focuses a page that is already on screen, or brings one on screen beside
-@@ -608,10 +502,10 @@ final class MobileBrowserPageStore:
+@@ -608,10 +493,10 @@ final class MobileBrowserPageStore:
          activePage = page
      }
  
@@ -10711,6 +10841,49 @@ index d710c30b..885833e9 100644
 +        host.keepResidentTabStates()
      }
  }
+diff --git a/CrestMobileTests/MobileBrowserNavigationTests.swift b/CrestMobileTests/MobileBrowserNavigationTests.swift
+index dc7a009e..c15484ac 100644
+--- a/CrestMobileTests/MobileBrowserNavigationTests.swift
++++ b/CrestMobileTests/MobileBrowserNavigationTests.swift
+@@ -203,7 +203,7 @@ final class MobileBrowserNavigationTests: XCTestCase {
+             TabState.Seed(
+                 id: UUID(fixed: 460 + index),
+                 title: "Tab \(index)",
+-                url: nil,
++                url: URL(string: "about:blank"),
+                 symbol: "globe",
+                 placement: .current
+             )
+@@ -277,10 +277,8 @@ final class MobileBrowserNavigationTests: XCTestCase {
+     }
+ 
+     private func makeSpace(index: Int) -> SpaceState.Seed {
+-        let tab = TabState.Seed.startPage(
+-            id: UUID(fixed: index * 10 + 1),
+-            placement: .current
+-        )
++        let tab = TabState.Seed(
++            id: UUID(fixed: index * 10 + 1), title: "Blank", url: URL(string: "about:blank"), placement: .current)
+         return SpaceState.Seed(
+             id: UUID(fixed: index * 10 + 2),
+             profileID: UUID(fixed: index * 10 + 3),
+diff --git a/CrestMobileTests/MobileBrowserRootModelTests.swift b/CrestMobileTests/MobileBrowserRootModelTests.swift
+index e870c812..7cd796d1 100644
+--- a/CrestMobileTests/MobileBrowserRootModelTests.swift
++++ b/CrestMobileTests/MobileBrowserRootModelTests.swift
+@@ -80,10 +80,8 @@ final class MobileBrowserRootModelTests: XCTestCase {
+     }
+ 
+     private func makeSpace(index: Int) -> SpaceState.Seed {
+-        let tab = TabState.Seed.startPage(
+-            id: UUID(fixed: index * 10 + 1),
+-            placement: .current
+-        )
++        let tab = TabState.Seed(
++            id: UUID(fixed: index * 10 + 1), title: "Blank", url: URL(string: "about:blank"), placement: .current)
+         return SpaceState.Seed(
+             id: UUID(fixed: index * 10 + 2),
+             profileID: UUID(fixed: index * 10 + 3),
 diff --git a/CrestMobileTests/MobileBrowserWindowSceneModelTests.swift b/CrestMobileTests/MobileBrowserWindowSceneModelTests.swift
 index 2f2a9ac6..24b40103 100644
 --- a/CrestMobileTests/MobileBrowserWindowSceneModelTests.swift
@@ -17704,7 +17877,7 @@ index 0f0909ef..75652f09 100644
              // deletion finishes only once each has.
              let erased = await core.deleteData(
 diff --git a/CrestShared/Infrastructure/Pages/BrowserPageOwner.swift b/CrestShared/Infrastructure/Pages/BrowserPageOwner.swift
-index 74162924..a5f311da 100644
+index 74162924..20149b67 100644
 --- a/CrestShared/Infrastructure/Pages/BrowserPageOwner.swift
 +++ b/CrestShared/Infrastructure/Pages/BrowserPageOwner.swift
 @@ -5,7 +5,7 @@ import Foundation
@@ -17755,7 +17928,7 @@ index 74162924..a5f311da 100644
  
      /// The Peek the tab `assignment` names shows on its icon in this window.
      func tabPeek(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabPeek?
-@@ -93,36 +99,114 @@ extension BrowserPageOwner {
+@@ -93,21 +99,122 @@ extension BrowserPageOwner {
          @MainActor (URL, UUID, Bool) -> BrowserModifiedLinkRegistration?
  }
  
@@ -17785,9 +17958,9 @@ index 74162924..a5f311da 100644
 +                case .unloadHostTabs(let unloading) = requested.action
 +            else { return }
 +            unloadTabs(unloading)
-         }
-     }
- 
++        }
++    }
++
 +    private func pageOpened(_ opened: PageOpened) {
 +        let page = opened.page
 +        guard let windowID = page.windowID, browser.isOpen(as: windowID),
@@ -17859,8 +18032,24 @@ index 74162924..a5f311da 100644
 +        if selecting {
 +            browser.selectTab(tab.id)
 +            select(at: .now)
-+        }
+         }
 +        reconcileCredentialAccess()
++    }
++
++    /// Loads what the person typed or chose in the tab the window shows, as the
++    /// core resolves it by the Space's address rules. A tab that shows no web
++    /// page, such as the Start Page, takes the address and the core opens its
++    /// page there; a web page goes there itself. False when a rule refused it.
++    @discardableResult
++    func navigateShownTab(to input: String) -> Bool {
++        guard let space = browser.shownSpace, let tab = browser.shownTab else { return false }
++        guard tab.surface.showsPage else {
++            guard browser.navigateSelectedTab(to: input) else { return false }
++            select(at: .now)
++            return true
++        }
++        select(at: .now)
++        return loadPage(for: tab, in: space)?.corePage.navigate(to: input) ?? false
 +    }
 +
 +    /// Says whether the window presents its pages from now on: while it does,
@@ -17869,11 +18058,10 @@ index 74162924..a5f311da 100644
 +        guard presents != isPresentingPages else { return }
 +        isPresentingPages = presents
 +        browser.presentPages(presents)
-+    }
-+
+     }
+ 
      private func unloadTabs(_ unloading: UnloadHostTabs) {
-         guard let space = browser.spaceModel(unloading.spaceID) else { return }
-         let assignment = BrowserSpaceRuntimeAssignment(space: space)
+@@ -116,13 +223,6 @@ extension BrowserPageOwner {
          for tabID in unloading.tabIDs { unloadPage(for: tabID, matching: assignment) }
      }
  
@@ -17887,7 +18075,7 @@ index 74162924..a5f311da 100644
      private func pagePutAway(_ putAway: TabPagePutAway) {
          guard browser.isOpen(as: putAway.windowID), putAway.workspaceID == browser.window.workspaceID,
              let space = browser.spaceModel(putAway.spaceID)
-@@ -132,26 +216,23 @@ extension BrowserPageOwner {
+@@ -132,26 +232,23 @@ extension BrowserPageOwner {
              _ = host.closeDurablePage(tab, discardState: !putAway.keepsState)
          }
          releasePeeks(over: tab)
@@ -17922,7 +18110,7 @@ index 74162924..a5f311da 100644
      }
  
      /// Tells the window's sidebar about the tabs a command of this window
-@@ -308,10 +389,6 @@ extension BrowserPageOwner {
+@@ -308,10 +405,6 @@ extension BrowserPageOwner {
          host.page(matching: assignment)?.siteThemeIconAccent
      }
  
@@ -17933,7 +18121,7 @@ index 74162924..a5f311da 100644
      func unloadPage(for tabID: UUID) {
          host.unloadPage(for: tabID)
      }
-@@ -342,19 +419,11 @@ extension BrowserPageOwner {
+@@ -342,19 +435,11 @@ extension BrowserPageOwner {
          host.relieveMemoryPressure(level, presenting: Array(presentedTabIDsAcrossWindows))
      }
  
@@ -17953,7 +18141,7 @@ index 74162924..a5f311da 100644
  }
  
  // MARK: - Transient leases
-@@ -387,8 +456,6 @@ extension BrowserPageOwner {
+@@ -387,8 +472,6 @@ extension BrowserPageOwner {
  extension BrowserPageOwner {
      var canGoBack: Bool { activePage?.live.canGoBack == true }
      var canGoForward: Bool { activePage?.live.canGoForward == true }
@@ -17962,7 +18150,7 @@ index 74162924..a5f311da 100644
  
      var pageZoomLabel: String {
          (activePage?.pageZoom ?? 1).pageZoomPercentage
-@@ -396,8 +463,6 @@ extension BrowserPageOwner {
+@@ -396,8 +479,6 @@ extension BrowserPageOwner {
  
      func goBack() { activePage?.goBack() }
      func goForward() { activePage?.goForward() }
@@ -17971,7 +18159,7 @@ index 74162924..a5f311da 100644
  
      /// Gives every page the host keeps the new default zoom.
      func defaultPageZoomDidChange(to zoom: CGFloat) {
-@@ -431,9 +496,6 @@ extension BrowserPageOwner {
+@@ -431,9 +512,6 @@ extension BrowserPageOwner {
  
      /// Hides a protected Space without unloading its tabs. Unlocking can reuse
      /// the same pages, including scroll position and unsaved form state.
@@ -17981,7 +18169,7 @@ index 74162924..a5f311da 100644
      func relockProtectedSpace(_ space: SpaceModel) {
          guard space.settings.requiresAuthentication else { return }
          // A page's questions go with it.
-@@ -446,6 +508,5 @@ extension BrowserPageOwner {
+@@ -446,6 +524,5 @@ extension BrowserPageOwner {
          {
              deactivatePagePresentation()
          }
@@ -19000,6 +19188,34 @@ index 67a9dc49..23bce619 100644
      }
  
      // MARK: - Actions - Prompts
+diff --git a/CrestTests/BrowserContentBlockingTests.swift b/CrestTests/BrowserContentBlockingTests.swift
+index 1dea672a..153fa758 100644
+--- a/CrestTests/BrowserContentBlockingTests.swift
++++ b/CrestTests/BrowserContentBlockingTests.swift
+@@ -117,8 +117,8 @@ final class BrowserContentBlockingTests: XCTestCase {
+         let provider = StubContentRuleListProvider(
+             generations: [[firstGeneration], [secondGeneration]]
+         )
+-        let activeTab = TabState.Seed.startPage()
+-        let backgroundTab = TabState.Seed.startPage()
++        let activeTab = TabState.Seed(title: "Page", url: URL(string: "about:blank"), placement: .current)
++        let backgroundTab = TabState.Seed(title: "Page", url: URL(string: "about:blank"), placement: .current)
+         let space = contentBlockingSpace(
+             name: "Protected",
+             tabs: [activeTab, backgroundTab]
+diff --git a/CrestTests/BrowserCredentialMessageRoutingTests.swift b/CrestTests/BrowserCredentialMessageRoutingTests.swift
+index 1e1c8b40..5fe9156b 100644
+--- a/CrestTests/BrowserCredentialMessageRoutingTests.swift
++++ b/CrestTests/BrowserCredentialMessageRoutingTests.swift
+@@ -136,7 +136,7 @@ final class BrowserCredentialMessageRoutingTests: XCTestCase {
+         """
+ 
+     private func makePage() throws -> BrowserPage {
+-        let tab = TabState.Seed.startPage()
++        let tab = TabState.Seed(title: "Page", url: URL(string: "about:blank"), placement: .current)
+         let space = SpaceState.Seed(
+             name: "Routing",
+             symbol: "circle",
 diff --git a/CrestTests/BrowserGeolocationFallbackTests.swift b/CrestTests/BrowserGeolocationFallbackTests.swift
 index b9e2468a..7a734c08 100644
 --- a/CrestTests/BrowserGeolocationFallbackTests.swift
@@ -19018,11 +19234,86 @@ index b9e2468a..7a734c08 100644
              case .spaceReset:
                  fixture.page.permissionCenter.reset(spaceID: fixture.page.spaceID)
              }
+diff --git a/CrestTests/BrowserPageEngineMoveTests.swift b/CrestTests/BrowserPageEngineMoveTests.swift
+index 0c18206e..5ed02b22 100644
+--- a/CrestTests/BrowserPageEngineMoveTests.swift
++++ b/CrestTests/BrowserPageEngineMoveTests.swift
+@@ -11,7 +11,7 @@ final class BrowserPageEngineMoveTests: XCTestCase {
+     /// load reaches the new view. WebKit stands in for the engine the page
+     /// moves to, which builds the page anew as any other engine would.
+     func testAMovedPageKeepsItsIdentityAndHostsTheNewEnginesView() async throws {
+-        let tab = TabState.Seed(title: "Moving", url: nil, placement: .current)
++        let tab = TabState.Seed(title: "Moving", url: URL(string: "about:blank"), placement: .current)
+         let space = SpaceState.Seed(
+             id: UUID(), profileID: UUID(), name: "Moves", symbol: "arrow.left.arrow.right",
+             accent: .teal, folders: [], tabs: [tab])
+diff --git a/CrestTests/BrowserPageNavigationMarkerTests.swift b/CrestTests/BrowserPageNavigationMarkerTests.swift
+index 27f8e293..b6f25211 100644
+--- a/CrestTests/BrowserPageNavigationMarkerTests.swift
++++ b/CrestTests/BrowserPageNavigationMarkerTests.swift
+@@ -36,7 +36,7 @@ final class BrowserPageNavigationMarkerTests: XCTestCase {
+     }
+ 
+     private func makePage() throws -> BrowserPage {
+-        let tab = TabState.Seed.startPage()
++        let tab = TabState.Seed(title: "Page", url: URL(string: "about:blank"), placement: .current)
+         let space = SpaceState.Seed(
+             name: "Marker",
+             symbol: "circle",
 diff --git a/CrestTests/BrowserPagePoolTests.swift b/CrestTests/BrowserPagePoolTests.swift
-index 898de752..2a32e851 100644
+index 898de752..d3826219 100644
 --- a/CrestTests/BrowserPagePoolTests.swift
 +++ b/CrestTests/BrowserPagePoolTests.swift
-@@ -268,207 +268,8 @@ final class BrowserPagePoolTests: XCTestCase {
+@@ -25,8 +25,8 @@ final class BrowserPagePoolTests: XCTestCase {
+     }
+ 
+     func testPrivatePoolReusesOneEphemeralStorePerSpaceWithoutCredentialsOrExtensions() throws {
+-        let firstTab = TabState.Seed.startPage()
+-        let secondTab = TabState.Seed.startPage()
++        let firstTab = TabState.Seed(title: "Page", url: URL(string: "about:blank"), placement: .current)
++        let secondTab = TabState.Seed(title: "Page", url: URL(string: "about:blank"), placement: .current)
+         let firstSpace = makeSpace(tabs: [firstTab], selectedTabID: firstTab.id)
+         let secondSpace = makeSpace(tabs: [secondTab], selectedTabID: secondTab.id)
+         let pool = BrowserPagePool(
+@@ -77,7 +77,7 @@ final class BrowserPagePoolTests: XCTestCase {
+     }
+ 
+     func testXCTestStandardPoolNeverUsesTheInstalledWebsiteDataStore() throws {
+-        let tab = TabState.Seed.startPage()
++        let tab = TabState.Seed(title: "Page", url: URL(string: "about:blank"), placement: .current)
+         let space = makeSpace(tabs: [tab], selectedTabID: tab.id)
+         let pool = BrowserPagePool(browser: hosting(space))
+ 
+@@ -91,8 +91,8 @@ final class BrowserPagePoolTests: XCTestCase {
+     }
+ 
+     func testDeletingASpacesRuntimeDataPreservesAnotherSpacesPageAndPermissions() async throws {
+-        let deletedTab = TabState.Seed.startPage()
+-        let retainedTab = TabState.Seed.startPage()
++        let deletedTab = TabState.Seed(title: "Page", url: URL(string: "about:blank"), placement: .current)
++        let retainedTab = TabState.Seed(title: "Page", url: URL(string: "about:blank"), placement: .current)
+         let deletedSpace = makeSpace(
+             tabs: [deletedTab],
+             selectedTabID: deletedTab.id
+@@ -142,7 +142,7 @@ final class BrowserPagePoolTests: XCTestCase {
+     }
+ 
+     func testPoolRoutesAcceptedHTTPAuthenticationBackToTheExactSpaceStore() async throws {
+-        let tab = TabState.Seed(title: "Protected", url: nil, placement: .current)
++        let tab = TabState.Seed(title: "Protected", url: URL(string: "about:blank"), placement: .current)
+         let space = makeSpace(tabs: [tab], selectedTabID: tab.id)
+         let protectionSpace = URLProtectionSpace(
+             host: "accounts.crest.test",
+@@ -246,7 +246,7 @@ final class BrowserPagePoolTests: XCTestCase {
+             selectedTabID: first.id,
+             accessPolicy: .deviceOwnerAuthentication
+         )
+-        let openTab = TabState.Seed(title: "Open", url: nil, placement: .current)
++        let openTab = TabState.Seed(title: "Open", url: URL(string: "about:blank"), placement: .current)
+         let openSpace = makeSpace(tabs: [openTab], selectedTabID: openTab.id)
+         let browser = hosting(openSpace, protectedSpace)
+         browser.unlockForTesting(protectedSpace)
+@@ -268,209 +268,10 @@ final class BrowserPagePoolTests: XCTestCase {
          XCTAssertTrue(pool.containsResidentPage(for: openTab.id))
      }
  
@@ -19229,8 +19520,11 @@ index 898de752..2a32e851 100644
 -        tabStateArchive: (any BrowserTabStateArchiving)? = nil
 +        workspaceKind: WorkspaceKind = .persistent
      ) throws -> PopupAdoptionContext {
-         let openerTab = TabState.Seed(title: "Opener", url: nil, placement: .current)
+-        let openerTab = TabState.Seed(title: "Opener", url: nil, placement: .current)
++        let openerTab = TabState.Seed(title: "Opener", url: URL(string: "about:blank"), placement: .current)
          let space = makeSpace(tabs: [openerTab], selectedTabID: openerTab.id)
+         let store = BrowserStore.hostingPages(
+             SessionState.Seed(spaces: [space]), showing: space.id, tabs: fixtureSelections
 @@ -478,8 +279,7 @@ final class BrowserPagePoolTests: XCTestCase {
          let pool = BrowserPagePool(
              browser: store,
@@ -19241,6 +19535,40 @@ index 898de752..2a32e851 100644
          )
          pool.select()
          return PopupAdoptionContext(
+diff --git a/CrestTests/BrowserSharedPageRuntimeTests.swift b/CrestTests/BrowserSharedPageRuntimeTests.swift
+index 8cafe2d2..c2925eee 100644
+--- a/CrestTests/BrowserSharedPageRuntimeTests.swift
++++ b/CrestTests/BrowserSharedPageRuntimeTests.swift
+@@ -7,7 +7,10 @@ import XCTest
+ @MainActor
+ final class BrowserSharedPageRuntimeTests: XCTestCase {
+     func testNormalWindowsShareLivePagesButKeepIndependentSelections() throws {
+-        let tabs = [TabState.Seed.startPage(), TabState.Seed.startPage()]
++        let tabs = [
++            TabState.Seed(title: "Page", url: URL(string: "about:blank"), placement: .current),
++            TabState.Seed(title: "Page", url: URL(string: "about:blank"), placement: .current),
++        ]
+         let space = makeSpace(tabs: tabs)
+         let runtimeStore = BrowserPageRuntimeStore()
+         let browser = hosting(space)
+@@ -32,7 +35,7 @@ final class BrowserSharedPageRuntimeTests: XCTestCase {
+     }
+ 
+     func testClosingAWindowReleasesOnlyItsClaimAndTransfersRouting() throws {
+-        let tab = TabState.Seed.startPage()
++        let tab = TabState.Seed(title: "Page", url: URL(string: "about:blank"), placement: .current)
+         let space = makeSpace(tabs: [tab])
+         let runtimeStore = BrowserPageRuntimeStore()
+         let browser = hosting(space)
+@@ -56,7 +59,7 @@ final class BrowserSharedPageRuntimeTests: XCTestCase {
+     }
+ 
+     func testWindowHandoffAndWorkspaceTransferPreserveTheLiveDocumentAndHistory() async throws {
+-        let tab = TabState.Seed.startPage()
++        let tab = TabState.Seed(title: "Page", url: URL(string: "about:blank"), placement: .current)
+         let space = makeSpace(tabs: [tab])
+         let owner = BrowserPageRuntimeStore()
+         let browser = hosting(space)
 diff --git a/CrestTests/BrowserTabStateArchiveTests.swift b/CrestTests/BrowserTabStateArchiveTests.swift
 deleted file mode 100644
 index 5afca302..00000000
@@ -19327,6 +19655,28 @@ index 5afca302..00000000
 -        )
 -    }
 -}
+diff --git a/CrestTests/BrowserWebCompatibilityTests.swift b/CrestTests/BrowserWebCompatibilityTests.swift
+index 7b6613d0..bb1be91b 100644
+--- a/CrestTests/BrowserWebCompatibilityTests.swift
++++ b/CrestTests/BrowserWebCompatibilityTests.swift
+@@ -81,7 +81,7 @@ final class BrowserWebCompatibilityTests: XCTestCase {
+ 
+     func testUnapprovedAutomaticWindowOpenIsBlockedAndCoalesced() async throws {
+         let origin = try XCTUnwrap(URL(string: "https://blocked-popups.crest.test/"))
+-        let openerTab = TabState.Seed(title: "Opener", url: nil, placement: .current)
++        let openerTab = TabState.Seed(title: "Opener", url: URL(string: "about:blank"), placement: .current)
+         let profile = UUID()
+         let space = makeSpace(profile: profile, tabs: [openerTab])
+         let store = BrowserStore.hostingPages(
+@@ -215,7 +215,7 @@ final class BrowserWebCompatibilityTests: XCTestCase {
+             }
+         }
+ 
+-        let openerTab = TabState.Seed(title: "Opener", url: nil, placement: .current)
++        let openerTab = TabState.Seed(title: "Opener", url: URL(string: "about:blank"), placement: .current)
+         let profile = UUID()
+         let space = makeSpace(profile: profile, tabs: [openerTab])
+         let store = BrowserStore.hostingPages(SessionState.Seed(spaces: [space]))
 diff --git a/CrestTests/SavedTabStatesTests.swift b/CrestTests/SavedTabStatesTests.swift
 new file mode 100644
 index 00000000..a43746d9
