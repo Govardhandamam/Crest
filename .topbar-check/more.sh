@@ -23,7 +23,7 @@ film() { away; screencapture -v -V 4 -R$X,$Y,$W,$H -x "$1.mov" >/dev/null 2>&1 &
   s=$(sysctl -n hw.model); ./frames "$1.mov" "$1-frames.png" 0 $((W)) 130; sips -s format jpeg -s formatOptions 60 "$1-frames.png" --out "$1-frames.jpg" >/dev/null; echo "SHOT $VERSION-$1-frames $(base64 -i "$1-frames.jpg" | tr -d '\n')"
   avconvert -s "$1.mov" -o "$1.mp4" -p Preset1920x1080 --replace >/dev/null 2>&1; [ -s "$1.mp4" ] && base64 -i "$1.mp4" | tr -d '\n' | fold -w 60000 | awk -v n="$VERSION-$1" '{print "PART " n " " NR " " $0}'; }
 (cd "$here" && python3 -m http.server 8123 --bind 127.0.0.1 >/dev/null 2>&1 &)
-launch; page page.html; at 861 399; ./pointer windows | grep -v " 25 " | head; se 'get name of every menu item of menu "View" of menu bar 1'; se 'get name of every menu item of menu 1 of menu item "Layout" of menu "View" of menu bar 1'
+launch; page page.html; at 861 399; sleep 8; at 861 399; at 854 390; shot prompt; ./pointer windows | grep -v " 25 " | head; se 'get name of every menu item of menu "View" of menu bar 1'; se 'get name of every menu item of menu 1 of menu item "Layout" of menu "View" of menu bar 1'
 hides() { layout "Customize Layout…"; ./ax "$pid" "Top" | head -5; ./ax "$pid" "Top" "Hide Until Pointed At"; sleep 1; shot "$1-editor"; esc; esc; sleep 1; }
 menu() { se "click menu item \"$1\" of menu \"$2\" of menu bar 1"; sleep 1.5; }
 filmof() { local n=$1; shift; screencapture -v -V 5 -R$X,$Y,$W,$H -x "$n.mov" >/dev/null 2>&1 & local f=$!; sleep 1.6; "$@"; wait $f; avconvert -s "$n.mov" -o "$n.mp4" -p Preset1920x1080 --replace >/dev/null 2>&1; [ -s "$n.mp4" ] && base64 -i "$n.mp4" | tr -d '\n' | fold -w 60000 | awk -v n="$VERSION-$n" '{print "PART " n " " NR " " $0}'; }
