@@ -35,7 +35,7 @@ internal sealed class TabRules {
 
     /// Whether the platform asks before it reopens pages after a launch that
     /// ended while it reopened them. One that doesn't loads only the tab each
-    /// window shows then.
+    /// window shows then, and none once launches keep ending early.
     internal bool AsksToReopenPages { get; }
 
     #endregion

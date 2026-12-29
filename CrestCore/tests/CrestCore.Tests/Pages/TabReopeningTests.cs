@@ -221,4 +221,56 @@ public sealed class TabReopeningTests : IDisposable {
         Launch(off, offWorkspace);
         Assert.Empty(off.Pages.All);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryWindowOpensOnTheStartPageOnceTwoLaunchesInARowEndedEarly(bool quits) {
+        var fixture = SavedSession();
+        var platform = DevicePlatform.Windows;
+        LaunchDecision Plan(CrestApp app, Guid workspace) => app.Query(new LaunchPlan(workspace, platform, LaunchEnvironment.Installed));
+        Guid shown;
+        {
+            var (app, engine, _, workspace) = Run(platform, fixture.Document["session"]!);
+            using var disposal = app;
+            Launch(app, workspace);
+            shown = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, "https://crashing.example/").Tab;
+            // Crest ends before the launch settles.
+            Settle(app);
+        }
+        {
+            var (app, _, _, workspace) = Run(platform);
+            using var disposal = app;
+            var plan = Plan(app, workspace);
+            Assert.Equal((StartupBehavior.LastActiveTab, false), (plan.Startup, plan.HoldsBackEveryPage));
+            // Asking twice, as each scene of an iPad does, still counts one launch.
+            Launch(app, workspace);
+            Launch(app, workspace);
+            Settle(app);
+        }
+        for (int launch = 3; launch <= 4; launch++) {
+            var (app, _, _, workspace) = Run(platform);
+            using var disposal = app;
+            app.Send(new BeginReopeningPages());
+            var plan = Plan(app, workspace);
+            Assert.Equal((StartupBehavior.ShowStartPage, true), (plan.Startup, plan.HoldsBackEveryPage));
+            Assert.False(app.Query(new LaunchPlan(workspace, platform, LaunchEnvironment.Installed with { RequestsIsolatedSession = true }))
+                .HoldsBackEveryPage);
+            app.Send(new OpenWindow(window, workspace, Saved: true, null, null, [], RestoresTabs: true));
+            app.Send(new ReopenTabs(window));
+            Assert.Empty(app.Pages.All);
+            Assert.Contains(app.Workspace(workspace).Current.Spaces.SelectMany(space => space.Tabs), tab => tab.Id == shown);
+            if (launch == 4) {
+                // A quit the person agreed to, or a launch that lasts, starts the count again.
+                if (quits) app.Send(new RememberWindowsForLaunch([window]));
+                else clock.Advance(TimeSpan.FromMinutes(1));
+                Assert.Equal(quits, Plan(app, workspace).HoldsBackEveryPage);
+            }
+            Settle(app);
+        }
+        var (last, _, _, reopened) = Run(platform);
+        using var lastDisposal = last;
+        Assert.False(last.Query(new LaunchWindows(LaunchEnvironment.Installed)).QuitWhileReopening);
+        Assert.Equal(StartupBehavior.LastActiveTab, Plan(last, reopened).Startup);
+    }
 }
