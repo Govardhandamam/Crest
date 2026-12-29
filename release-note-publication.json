@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "shared-pin-active-space",
+    "development": "start-page-keyboard-after-space-switch",
     "nightly": "desktop-corners-follow-setting"
   }
 }
