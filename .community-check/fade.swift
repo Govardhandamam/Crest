@@ -5,8 +5,7 @@ import SwiftUI
 @main struct FadeApp: App { var body: some Scene { WindowGroup { Fades() } } }
 
 struct Fades: View {
-    @State private var stop = false
-    let ways = ["plain", "menu", "group", "drawn", "color", "each"]
+    let ways = ["plain", "over", "group", "drawn", "color", "each"]
     var body: some View {
         HStack(spacing: 0) {
             ForEach(0..<3, id: \.self) { page in
@@ -16,13 +15,7 @@ struct Fades: View {
                             if page > 0 { Color(white: 0.96) }
                             if page == 1 { Capsule().fill(.blue).frame(width: 60, height: 34).offset(x: -28, y: 12); Text("Buy").foregroundStyle(.blue).offset(x: 20, y: 12) }
                             if page == 2 { HStack(spacing: 4) { ForEach(0..<9, id: \.self) { Color(hue: Double($0) / 9, saturation: 0.8, brightness: 0.8) } } }
-                            HStack(spacing: 4) {
-                                Icon(stop: stop, way: way)
-                                if way == "menu" { Menu { Button("One") {} } label: { Image(systemName: "chevron.down").font(.system(size: 8)) } }
-                            }
-                            .foregroundStyle(Color.secondary)
-                            .frame(width: 96, height: 48)
-                            .glassEffect(.regular.interactive(), in: .capsule)
+                            Bar(way: way)
                         }
                         .frame(width: 130, height: 84)
                         .overlay(alignment: .topLeading) { Text(way).font(.system(size: 9)) }
@@ -31,13 +24,23 @@ struct Fades: View {
             }
         }
         .background(.white)
-        .task {
-            try? await Task.sleep(for: .seconds(4))
-            while !Task.isCancelled {
-                withAnimation(.linear(duration: 1)) { stop.toggle() }
-                try? await Task.sleep(for: .seconds(2))
-            }
+    }
+}
+
+/// A tap lights the glass; the icon crossfades right after it.
+struct Bar: View {
+    let way: String
+    @State private var stop = false
+    var body: some View {
+        Button {
+            Task { try? await Task.sleep(for: .milliseconds(100)); withAnimation(.linear(duration: 0.5)) { stop.toggle() } }
+        } label: {
+            Icon(stop: stop, way: way == "over" ? "none" : way).frame(width: 96, height: 48).contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.secondary)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .overlay { if way == "over" { Icon(stop: stop, way: "plain").foregroundStyle(Color.secondary).allowsHitTesting(false) } }
     }
 }
 
@@ -45,6 +48,7 @@ struct Icon: View {
     let stop: Bool, way: String
     var body: some View {
         switch way {
+        case "none": Color.clear
         case "group": pair.compositingGroup()
         case "drawn": pair.frame(width: 30, height: 30).drawingGroup()
         case "color":
