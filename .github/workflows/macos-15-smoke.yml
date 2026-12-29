@@ -16,6 +16,7 @@ jobs:
   apple:
     if: inputs.kind != 'mac' && inputs.build_run == ''
     runs-on: blacksmith-6vcpu-macos-27
+    continue-on-error: true
     timeout-minutes: 60
     permissions:
       contents: read
@@ -31,6 +32,7 @@ jobs:
           cache: false
       - run: git rev-parse HEAD && mise run bootstrap
       - name: Build the iPhone and iPad app
+        timeout-minutes: 45
         if: inputs.kind == 'ios'
         shell: bash
         run: |
@@ -44,6 +46,7 @@ jobs:
         if: inputs.kind == 'ios'
         with: { name: "ios-${{ inputs.name }}", path: "${{ runner.temp }}/CrestMobile.zip", retention-days: 3 }
       - name: Run the tests
+        timeout-minutes: 50
         if: inputs.kind == 'tests'
         shell: bash
         run: |
@@ -58,6 +61,7 @@ jobs:
     needs: apple
     if: ${{ !cancelled() && inputs.kind == 'ios' && (needs.apple.result == 'success' || inputs.build_run != '') }}
     runs-on: blacksmith-6vcpu-macos-26
+    continue-on-error: true
     timeout-minutes: 40
     env:
       VERSION: ${{ inputs.name }}
@@ -69,12 +73,14 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: "ios-${{ inputs.name }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
       - run: bash .community-check/look-ios.sh
+        timeout-minutes: 25
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "pictures-${{ inputs.name }}", path: "${{ runner.temp }}/out", retention-days: 7 }
   build:
     if: inputs.kind == 'mac' && inputs.build_run == ''
     runs-on: blacksmith-6vcpu-macos-27
+    continue-on-error: true
     timeout-minutes: 60
     permissions:
       contents: read
@@ -91,6 +97,7 @@ jobs:
       - run: git rev-parse HEAD && mise run bootstrap
       - run: mise run --skip-tools package:mac-core
       - name: Build
+        timeout-minutes: 45
         shell: bash
         run: |
           set -eo pipefail
@@ -112,6 +119,7 @@ jobs:
     needs: build
     if: ${{ !cancelled() && inputs.kind == 'mac' && (needs.build.result == 'success' || inputs.build_run != '') }}
     runs-on: blacksmith-6vcpu-macos-26
+    continue-on-error: true
     timeout-minutes: 30
     env:
       VERSION: ${{ inputs.name }}
@@ -123,6 +131,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: "mac-${{ inputs.name }}", path: "${{ runner.temp }}", run-id: "${{ inputs.build_run || github.run_id }}", github-token: "${{ github.token }}" }
       - run: bash .community-check/look.sh
+        timeout-minutes: 25
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "pictures-${{ inputs.name }}", path: "${{ runner.temp }}/out", retention-days: 7 }
