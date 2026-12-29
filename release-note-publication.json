@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "docked-toolbar-space-theme",
-    "development": "quick-window-keeps-windows-back",
+    "development": "mac-peek-below-hiding-bar",
     "nightly": "desktop-corners-follow-setting"
   }
 }
