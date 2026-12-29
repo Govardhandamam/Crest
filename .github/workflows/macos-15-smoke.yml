@@ -6,6 +6,7 @@ on:
     inputs:
       name: { description: "before or after", required: true }
       commit: { description: "The full SHA to build", required: true }
+      steps: { description: "Which steps file to run", required: true }
       build_run: { description: "The run whose built app to use, or empty to build it", default: "" }
 permissions:
   contents: read
@@ -54,6 +55,7 @@ jobs:
     timeout-minutes: 30
     env:
       VERSION: ${{ inputs.name }}
+      STEPS: ${{ inputs.steps }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
