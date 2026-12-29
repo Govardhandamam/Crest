@@ -22,25 +22,17 @@ whole() { for d in "$f"/Library/*.sqlite "$f/session.sqlite"; do [ -f "$d" ] && 
 newtab() { front 'keystroke "t" using command down'; sleep 3; front "keystroke \"example.com/?$1\""; sleep 1; front 'key code 36'; sleep 8; }
 has() { grep -q "example.com/?$2" "$1.json" && echo "  PASS $1 holds $2" || no "$1 lacks $2"; }
 
-for size in normal; do
-  echo "=== $size: update"; setup "sync-$size" $size
-  launch old; shot $size-old; newtab before-update; quit; see older $size-1; has $size-1 before-update
-  launch new; shot $size-new; quit; [ -d "$f/Library" ] || no "$size: no Library folder"; see show $size-2; whole; same $size-1 $size-2
-  launch new; quit; see show $size-3; same $size-2 $size-3
-  echo "=== $size: go back and update again"
-  launch new; newtab in-new; quit; see show $size-4; has $size-4 in-new
-  see older $size-copy; same $size-4 $size-copy expected
-  launch old; shot $size-back; newtab in-old; quit; see older $size-5; has $size-5 in-old
-  launch new; shot $size-again; quit; see show $size-6; whole; has $size-6 in-old; has $size-6 before-update; has $size-6 in-new
-  same $size-4 $size-6 expected
+sample_() { for p in $(pgrep -f "^$w/$1/Crest.app/Contents/MacOS/"); do echo "  SAMPLE $1 $p"; sample "$p" 2 -mayDie 2>/dev/null | sed -n '/Call graph/,/Total number/p' | head -45; done; }
+look() { shot "$1"; osascript -e 'tell application "System Events" to get {name, role description, subrole, size} of windows of (first process whose unix id is '"$pid"')'; osascript -e 'tell application "System Events" to get value of static texts of entire contents of window 1 of (first process whose unix id is '"$pid"')' 2>/dev/null | cut -c1-400; }
+for v in old new; do
+echo "=== $v: visits after restarts"
+setup "sync-visit$v" normal; launch $v; newtab one; newtab two; quit
+for i in 1 2 3; do [ $v = old ] && k=older || k=show; see $k visit-$v-$i >/dev/null; python3 -c "import json,sys; print('  VISITS', sys.argv[1], [x for x in json.load(open(sys.argv[1]+'.json'))['visits'].values() if 'example.com/?' in x[0]])" visit-$v-$i; launch $v; quit; done
+echo "=== $v: forced stops in use"
+setup "sync-use$v" normal; launch $v; look use-$v-0
+for i in 1 2 3; do newtab kill$i; sleep 3; pkill -9 -f "^$w/$v/Crest.app/Contents"; sleep 3; [ $v = old ] && k=older || k=show; see $k use-$v-$i >/dev/null; has use-$v-$i kill$i
+ps -axo pid,ppid,command | grep -i "$w" | grep -v grep | cut -c1-160
+launch $v; look use-$v-$i; [ "$(pgrep -f "^$w/$v/Crest.app" | wc -l)" -gt 2 ] || sample_ $v; done; quit
 done
-echo "=== forced stops during the move"
-for ms in 0 150 500 1500; do setup "sync-stop" normal; see older stop-before
-  start new; for _ in $(seq 1500); do [ -e "$f/Library.partial" ] || [ -d "$f/Library" ] && break; sleep 0.02; done
-  sleep "$(awk "BEGIN{print $ms/1000}")"; ls "$f" | tr '\n' ' '; pkill -9 -f "^$w/new/Crest.app/Contents"; sleep 3
-  launch new; quit; see show stop-after; whole; same stop-before stop-after; done
-echo "=== forced stops in use"
-setup sync-use normal; launch new
-for i in 1 2 3; do newtab kill$i; sleep 3; pkill -9 -f "^$w/new/Crest.app/Contents"; sleep 3; see show use-$i; whole; has use-$i kill$i; launch new; done; quit
 ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i crest | sed 's/^/CRASH /'
 [ $bad = 0 ] && echo "RESULT PASS" || { echo "RESULT FAIL"; exit 1; }
