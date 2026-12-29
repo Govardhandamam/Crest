@@ -19025,7 +19025,7 @@ index 3bc6c51c..00000000
 -    }
 -}
 diff --git a/CrestShared/Infrastructure/WebKit/Commands/ClosePage+WebKitEngineBinding.swift b/CrestShared/Infrastructure/WebKit/Commands/ClosePage+WebKitEngineBinding.swift
-index 5dd96707..41f1f652 100644
+index 5dd96707..cddb1545 100644
 --- a/CrestShared/Infrastructure/WebKit/Commands/ClosePage+WebKitEngineBinding.swift
 +++ b/CrestShared/Infrastructure/WebKit/Commands/ClosePage+WebKitEngineBinding.swift
 @@ -2,12 +2,15 @@ import Foundation
@@ -19038,16 +19038,16 @@ index 5dd96707..41f1f652 100644
      @MainActor func perform(on binding: WebKitEngineBinding) {
          guard let engines = binding.engines else { return }
          let page = binding.pages.removeValue(forKey: pageID)?.value
-+        let waiting = binding.creations.removeValue(forKey: pageID)
++        let waiting = binding.awaitedPages.removeValue(forKey: pageID)
          binding.declinePrompts(of: pageID)
          binding.stagedLinks = binding.stagedLinks.filter { $0.value.sourcePageID != pageID }
 -        engines.report(PageClosed(pageID: pageID, restoreState: keepsState ? page?.restoreState : nil), from: binding)
-+        let kept = keepsState ? page?.restoreState ?? waiting?.restoreState : nil
++        let kept = keepsState ? page?.restoreState ?? waiting?.creation.restoreState : nil
 +        engines.report(PageClosed(pageID: pageID, restoreState: kept), from: binding)
      }
  }
 diff --git a/CrestShared/Infrastructure/WebKit/Commands/CreatePage+WebKitEngineBinding.swift b/CrestShared/Infrastructure/WebKit/Commands/CreatePage+WebKitEngineBinding.swift
-index a03ddb04..a5ff26b3 100644
+index a03ddb04..b7364d75 100644
 --- a/CrestShared/Infrastructure/WebKit/Commands/CreatePage+WebKitEngineBinding.swift
 +++ b/CrestShared/Infrastructure/WebKit/Commands/CreatePage+WebKitEngineBinding.swift
 @@ -3,7 +3,9 @@ import Foundation
@@ -19057,7 +19057,7 @@ index a03ddb04..a5ff26b3 100644
 -    /// before the core loads it. WebKit reports whether it created the page.
 +    /// before the core loads it. A page the core opens itself, for a card a
 +    /// window shows, waits until its window hosts it, which reports it
-+    /// created, so its first load finds a page that hears it.
++    /// created and runs its first load then.
      @MainActor func perform(on binding: WebKitEngineBinding) {
          guard let engines = binding.engines else { return }
          if let request = engines.request(pageID) {
@@ -19066,74 +19066,106 @@ index a03ddb04..a5ff26b3 100644
              engines.handOver(binding.keep(binding.build(self, in: space, popup: nil)), movedPage: moving)
          } else {
 -            engines.report(PageCreationFailed(pageID: pageID), from: binding)
-+            binding.creations[pageID] = self
++            binding.awaitedPages[pageID] = WebKitEngineBinding.AwaitedPage(creation: self)
              return
          }
          engines.report(PageCreated(pageID: pageID), from: binding)
+diff --git a/CrestShared/Infrastructure/WebKit/Commands/LoadPage+WebKitEngineBinding.swift b/CrestShared/Infrastructure/WebKit/Commands/LoadPage+WebKitEngineBinding.swift
+index f323f095..95329ec3 100644
+--- a/CrestShared/Infrastructure/WebKit/Commands/LoadPage+WebKitEngineBinding.swift
++++ b/CrestShared/Infrastructure/WebKit/Commands/LoadPage+WebKitEngineBinding.swift
+@@ -4,8 +4,10 @@ extension LoadPage {
+     /// A page the core asked to load the address of a window its document
+     /// asked for, which the core kept in the page, loads the window's own
+     /// request, as its document made it. The entry the load commits takes
+-    /// the core's `entryID` when it names one.
++    /// the core's `entryID` when it names one. A page its window does not
++    /// host yet makes the load once it does.
+     @MainActor func perform(on binding: WebKitEngineBinding) {
++        if binding.awaitedPages[pageID] != nil { binding.awaitedPages[pageID]?.load = self }
+         guard let address = URL(address: url), let page = binding.page(pageID) else { return }
+         page.engine.history.expectEntry(entryID)
+         if let offer = binding.offers.values.first(where: { $0.sourcePageID == pageID && $0.request.url == address }) {
 diff --git a/CrestShared/Infrastructure/WebKit/WebKitEngineBinding.swift b/CrestShared/Infrastructure/WebKit/WebKitEngineBinding.swift
-index 663d6b50..451df838 100644
+index 663d6b50..8ead1471 100644
 --- a/CrestShared/Infrastructure/WebKit/WebKitEngineBinding.swift
 +++ b/CrestShared/Infrastructure/WebKit/WebKitEngineBinding.swift
-@@ -94,6 +94,9 @@ final class WebKitEngineBinding: EngineBinding {
+@@ -29,6 +29,14 @@ final class WebKitEngineBinding: EngineBinding {
+         weak var value: WebKitEnginePage?
+     }
+ 
++    /// A page the core opened itself, which its window has still to host.
++    struct AwaitedPage {
++        /// What the core asked for, which builds the page.
++        let creation: CreatePage
++        /// What the core asked the page to load meanwhile.
++        var load: LoadPage?
++    }
++
+     struct WeakStore {
+         weak var value: WKWebsiteDataStore?
+     }
+@@ -94,6 +102,9 @@ final class WebKitEngineBinding: EngineBinding {
      private(set) lazy var enginePages = WebKitEnginePages(binding: self)
      /// The pages this binding built, while their owners keep them.
      var pages: [UUID: WeakPage] = [:]
-+    /// What the core asked for each page it opened itself, until the platform
-+    /// hosts the page, which builds it then.
-+    var creations: [UUID: CreatePage] = [:]
++    /// The pages the core opened itself, until the platform hosts each, which
++    /// builds it then.
++    var awaitedPages: [UUID: AwaitedPage] = [:]
      /// The questions this binding's pages raised, by prompt, until the core
      /// settles them.
      var prompts: [UUID: any WebKitPendingPrompt] = [:]
-@@ -149,6 +152,15 @@ final class WebKitEngineBinding: EngineBinding {
+@@ -149,6 +160,15 @@ final class WebKitEngineBinding: EngineBinding {
          command.perform(on: self)
      }
  
 +    /// Builds the page the core opened itself as `pageID`, now that the
 +    /// platform hosts it.
 +    func host(_ pageID: UUID) -> (any EngineHostedPage)? {
-+        guard let creation = creations.removeValue(forKey: pageID), let core, let page = core.state.pages[pageID]
++        guard let awaited = awaitedPages.removeValue(forKey: pageID), let core, let page = core.state.pages[pageID]
 +        else { return nil }
 +        let space = core.state.workspaces[page.workspaceID]?.spaces.model(page.spaceID)
-+        return keep(build(creation, in: space, popup: nil, reportsCreation: true))
++        return keep(build(awaited.creation, in: space, popup: nil, awaited: awaited))
 +    }
 +
      /// The core this binding reports to, while it is attached.
      var core: CrestCore? { engines?.core }
  
-@@ -286,8 +298,10 @@ final class WebKitEngineBinding: EngineBinding {
+@@ -286,8 +306,11 @@ final class WebKitEngineBinding: EngineBinding {
      /// WebKit derived from its opener's, as `popup` gives it, and any other's
      /// the page built ahead for its profile, or one of the binding's own. A
      /// page the core asked to bring back restores what it kept once its host
 -    /// attaches.
 -    func build(_ creation: CreatePage, in space: SpaceModel?, popup: WebKitPopup?) -> WebKitEnginePage {
-+    /// attaches, and with `reportsCreation` says WebKit created it then.
++    /// attaches, and one the core opened itself, `awaited`, says WebKit created
++    /// it then.
 +    func build(
-+        _ creation: CreatePage, in space: SpaceModel?, popup: WebKitPopup?, reportsCreation: Bool = false
++        _ creation: CreatePage, in space: SpaceModel?, popup: WebKitPopup?, awaited: AwaitedPage? = nil
 +    ) -> WebKitEnginePage {
          let contentRuleLists =
              space == nil ? [] : contentRules.ruleLists(for: core?.state.contentBlockingPolicy ?? .off)
          // A popup shares its opener's configuration, whose controller already
-@@ -310,7 +324,8 @@ final class WebKitEngineBinding: EngineBinding {
+@@ -310,7 +333,8 @@ final class WebKitEngineBinding: EngineBinding {
              },
              ownsUserContentController: popup == nil,
              isPrivate: creation.isPrivate,
 -            restoring: creation.restoreState)
 +            restoring: creation.restoreState,
-+            reportsCreation: reportsCreation)
++            awaited: awaited)
      }
  
      /// A configuration of the binding's own for a page of `profileID`,
 diff --git a/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift b/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift
-index 67a9dc49..23bce619 100644
+index 67a9dc49..dd4b92a5 100644
 --- a/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift
 +++ b/CrestShared/Infrastructure/WebKit/WebKitEnginePage.swift
 @@ -35,6 +35,9 @@ final class WebKitEnginePage: EngineHostedPage {
      /// The binding that built the page, which raises its questions with the
      /// core.
      weak var binding: WebKitEngineBinding?
-+    /// Whether WebKit has still to report that it created the page, which
-+    /// waits until the page has the host that hears its first load.
-+    private var reportsCreation: Bool
++    /// What the core asked of a page it opened itself, until the page has the
++    /// host that hears its first load: WebKit reports it created only then.
++    private var awaited: WebKitEngineBinding.AwaitedPage?
      /// What an earlier page of the page's tab kept, which the core handed the
      /// binding to bring back once the page's host attaches.
      private var restoring: PageRestoreState?
@@ -19153,7 +19185,7 @@ index 67a9dc49..23bce619 100644
          blocksSite: @escaping @MainActor (URL?) -> Bool = { _ in true },
 -        ownsUserContentController: Bool, isPrivate: Bool = false, restoring: PageRestoreState? = nil
 +        ownsUserContentController: Bool, isPrivate: Bool = false, restoring: PageRestoreState? = nil,
-+        reportsCreation: Bool = false
++        awaited: WebKitEngineBinding.AwaitedPage? = nil
      ) {
          self.id = id
          self.profileID = profileID
@@ -19161,35 +19193,41 @@ index 67a9dc49..23bce619 100644
          self.ownsUserContentController = ownsUserContentController
          self.isPrivate = isPrivate
          self.restoring = restoring
-+        self.reportsCreation = reportsCreation
++        self.awaited = awaited
          engine.enginePage = self
      }
  
-@@ -74,14 +80,21 @@ final class WebKitEnginePage: EngineHostedPage {
+@@ -74,14 +80,26 @@ final class WebKitEnginePage: EngineHostedPage {
      /// Gives the page to `host`, once it is ready to hear the page's
      /// navigations. A page the core asked to bring back restores its history
      /// now, in place of its first load, and loads the address it kept when
 -    /// WebKit refuses that history.
 +    /// WebKit refuses that history. A page the core opened itself is created
-+    /// only now, so the loads the core kept for it reach a page that is ready.
++    /// only now, and makes the load the core asked of it meanwhile.
      func attach(_ host: any WebKitPageHosting) {
          self.host = host
-+        if reportsCreation {
-+            reportsCreation = false
-+            binding?.report(PageCreated(pageID: id))
-+        }
++        let awaited = awaited
++        self.awaited = nil
++        if awaited != nil { binding?.report(PageCreated(pageID: id)) }
++        restore()
++        if let load = awaited?.load { binding?.run(load) }
++    }
++
++    /// Restores what an earlier page of the page's tab kept, once.
++    private func restore() {
          guard let restoring else { return }
          self.restoring = nil
          guard let url = URL(address: restoring.url) else { return }
-         host.prepareToLoad(url)
+-        host.prepareToLoad(url)
 -        if !engine.restoreHistory(restoring.state) { engine.load(URLRequest(url: url)) }
++        host?.prepareToLoad(url)
 +        let history = BrowserEngineInteractionState.payload(
 +            restoring.state, engine: .webKit, version: BrowserEngineInteractionState.webKitVersion)
 +        if history.map(engine.restoreHistory) != true { engine.load(URLRequest(url: url)) }
      }
  
      // MARK: - Actions - Navigation
-@@ -139,13 +152,16 @@ final class WebKitEnginePage: EngineHostedPage {
+@@ -139,13 +157,16 @@ final class WebKitEnginePage: EngineHostedPage {
          binding?.offer(popup, from: self, for: request, foreground: foreground)
      }
  
