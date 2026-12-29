@@ -1,5 +1,5 @@
 # Two plain pages: /red links to /green, in flat colors a recording can tell apart.
-import socketserver, time
+import os, socketserver, time, urllib.parse
 class H(socketserver.StreamRequestHandler):
     def handle(self):
         path = self.rfile.readline().split()[1].decode()
@@ -8,6 +8,13 @@ class H(socketserver.StreamRequestHandler):
             if line.lower().startswith("cookie:"): cookie = line[7:].strip()
         if path in ("/signin", "/who", "/popup"): return self.account(path, cookie)
         if path == "/slow": time.sleep(5)
+        if path == "/cmd" or path.startswith("/say/"):
+            body = b""
+            if path == "/cmd":
+                try: body = open("cmd", "rb").read(); os.remove("cmd")
+                except OSError: pass
+            else: print("SAY", urllib.parse.unquote(path[5:]), flush=True)
+            return self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
         if path in ("/file", "/buttons", "/plain", "/sent"):
             print("ASK", path, flush=True)
             if path == "/file":

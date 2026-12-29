@@ -8,6 +8,7 @@ on:
       commit: { description: "The full SHA to build", required: true }
       steps: { description: "Which steps file to run", required: true }
       build_run: { description: "The run whose built app to use, or empty to build it", default: "" }
+      join: { description: "A full SHA of a reviewed pull request to join onto the commit", default: "" }
       kind: { description: "mac, webkit, ios or tests", default: "mac" }
 permissions:
   contents: read
@@ -25,6 +26,16 @@ jobs:
         with:
           ref: ${{ inputs.commit }}
           persist-credentials: false
+      - name: Join the reviewed pull request
+        if: inputs.join != ''
+        shell: bash
+        run: |
+          set -eo pipefail
+          git fetch -q --unshallow --filter=blob:none origin "$COMMIT"; git fetch -q --filter=blob:none origin "$JOIN"
+          git merge --no-commit --no-ff "$JOIN" || true
+          git rm -rq --cached --ignore-unmatch Crest.xcodeproj; rm -rf Crest.xcodeproj
+          git diff --name-only --diff-filter=U | tee unmerged; [ ! -s unmerged ]; rm unmerged; git diff --cached --stat
+        env: { COMMIT: "${{ inputs.commit }}", JOIN: "${{ inputs.join }}" }
       - run: printf 'MISE_TRUSTED_CONFIG_PATHS=%s\nMISE_LOCKED=1\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
@@ -53,7 +64,7 @@ jobs:
           set +e
           run() { xcodebuild test -project Crest.xcodeproj -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO "$@" > test.log 2>&1; code=$?; grep -E "\.swift:[0-9]+: error:|Executed|TEST (SUCC|FAIL)|failed \(" test.log | awk '!seen[$0]++' | tail -80; [ $code = 0 ] || tail -15 test.log; return $code; }
           mac=0; only=-only-testing:CrestMobileTests
-          case "$STEPS" in *CrestMobileTests/*) only="$STEPS" ;; *) run -scheme Crest -destination 'platform=macOS,arch=arm64' $STEPS; mac=$? ;; esac
+          case "$STEPS" in *CrestMobileTests/*) only="$STEPS" ;; *) run -scheme Crest -destination 'platform=macOS,arch=arm64' $STEPS; mac=$? ;; esac; case "$STEPS" in *BrowserHostedWebNotif*) exit $mac ;; esac
           phone="$(xcrun simctl list devices available | grep -E '^ +iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')"; echo "iPhone $phone"; xcodebuild -version; xcrun simctl list devices available | grep -E "^--|$phone"
           run -scheme CrestMobile -destination "platform=iOS Simulator,id=$phone" $only; phone=$?
           echo "mac $mac phone $phone"; [ $mac = 0 ] && [ $phone = 0 ]
@@ -90,6 +101,16 @@ jobs:
         with:
           ref: ${{ inputs.commit }}
           persist-credentials: false
+      - name: Join the reviewed pull request
+        if: inputs.join != ''
+        shell: bash
+        run: |
+          set -eo pipefail
+          git fetch -q --unshallow --filter=blob:none origin "$COMMIT"; git fetch -q --filter=blob:none origin "$JOIN"
+          git merge --no-commit --no-ff "$JOIN" || true
+          git rm -rq --cached --ignore-unmatch Crest.xcodeproj; rm -rf Crest.xcodeproj
+          git diff --name-only --diff-filter=U | tee unmerged; [ ! -s unmerged ]; rm unmerged; git diff --cached --stat
+        env: { COMMIT: "${{ inputs.commit }}", JOIN: "${{ inputs.join }}" }
       - run: printf 'MISE_TRUSTED_CONFIG_PATHS=%s\nMISE_LOCKED=1\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
