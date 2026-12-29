@@ -1,9 +1,9 @@
 diff --git a/.config/mise/tasks/ci/app-tests.py b/.config/mise/tasks/ci/app-tests.py
 new file mode 100755
-index 0000000..bd68be6
+index 0000000..d551b06
 --- /dev/null
 +++ b/.config/mise/tasks/ci/app-tests.py
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,124 @@
 +#!/usr/bin/env python
 +#MISE description="CI: run an app's tests from the build a job just made"
 +#MISE hide=true
@@ -40,27 +40,25 @@ index 0000000..bd68be6
 +    def destination(self) -> str:
 +        """A new simulator, since a fresh runner may list none for some seconds."""
 +        deadline = time.monotonic() + 180
-+        while True:
-+            runtime = self.newest_runtime()
-+            if runtime:
-+                break
++        while not (runtime := self.newest_runtime()):
 +            if time.monotonic() > deadline:
-+                raise SystemExit("error: this machine has no iOS Simulator runtime")
++                raise SystemExit(f"error: no iOS Simulator runtime here supports {self.device}")
 +            time.sleep(10)
 +        created = subprocess.run(
 +            ["xcrun", "simctl", "create", "Crest tests", self.device, runtime],
-+            check=True, capture_output=True, text=True,
++            check=True, stdout=subprocess.PIPE, text=True,
 +        )
 +        return f"platform=iOS Simulator,id={created.stdout.strip()}"
 +
-+    @staticmethod
-+    def newest_runtime() -> str | None:
++    def newest_runtime(self) -> str | None:
++        """The newest one for this device: Apple also ships runtimes for a single new model."""
 +        listed = subprocess.run(
-+            ["xcrun", "simctl", "list", "runtimes", "-j"], check=True, capture_output=True, text=True
++            ["xcrun", "simctl", "list", "runtimes", "-j"], check=True, stdout=subprocess.PIPE, text=True
 +        )
 +        runtimes = [
 +            runtime for runtime in json.loads(listed.stdout)["runtimes"]
 +            if runtime["isAvailable"] and runtime["platform"] == "iOS"
++            and any(device["name"] == self.device for device in runtime["supportedDeviceTypes"])
 +        ]
 +        newest = max(runtimes, key=lambda item: tuple(map(int, item["version"].split("."))), default=None)
 +        return newest and newest["identifier"]
@@ -389,6 +387,29 @@ index 5f6bd1d..12d7132 100644
          agents = BrowserMacAgents(
              application: application, windows: windows, approvals: BrowserAgentApprovals(asking: answers))
          space = try XCTUnwrap(application.browser.shownSpace)
+diff --git a/CrestTests/Support/BrowserPrivacyHTTPServer.swift b/CrestTests/Support/BrowserPrivacyHTTPServer.swift
+index 8b25de5..7a41dcd 100644
+--- a/CrestTests/Support/BrowserPrivacyHTTPServer.swift
++++ b/CrestTests/Support/BrowserPrivacyHTTPServer.swift
+@@ -263,12 +263,15 @@ final class BrowserPrivacyHTTPServer: @unchecked Sendable {
+         }
+     }
+ 
++    /// One blue pixel. A PNG is kept as it came, so the icon needs no canvas,
++    /// which stays blank on a virtual Mac without graphics.
+     private func iconResponse() -> (status: String, headers: String, body: Data) {
+         (
+-            "200 OK", "Content-Type: image/svg+xml\r\n",
++            "200 OK", "Content-Type: image/png\r\n",
+             Data(
+-                #"<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>"#
+-                    .utf8)
++                base64Encoded:
++                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mNgYPgPAAEDAQA2dBFAAAAAAElFTkSuQmCC"
++            )!
+         )
+     }
+ }
 diff --git a/CrestTests/Support/BrowserStoredLibrary.swift b/CrestTests/Support/BrowserStoredLibrary.swift
 index 0459d2c..a67046e 100644
 --- a/CrestTests/Support/BrowserStoredLibrary.swift
