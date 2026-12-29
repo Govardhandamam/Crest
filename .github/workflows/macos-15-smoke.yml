@@ -65,6 +65,23 @@ jobs:
       - uses: ./.github/actions/prepare-apple-build
       - run: bash .app-tests/unit.sh ${{ matrix.app }}
         timeout-minutes: 65
+  machine:
+    name: Machine ${{ matrix.runner }}
+    if: inputs.only == 'machine'
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: true
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [xcode-27, blacksmith-6vcpu-macos-27]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .app-tests
+          persist-credentials: false
+      - run: bash .app-tests/machine.sh
+        timeout-minutes: 12
   every-pr:
     name: As a pull request ${{ matrix.app }} ${{ matrix.version }}
     if: inputs.only == 'every-pr'
