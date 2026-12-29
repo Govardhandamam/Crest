@@ -13,10 +13,10 @@ width() { echo "WIDTH $1: $(./ax "$pid" "Resize Sidebar" | head -1)"; echo "   k
 edge() { ./ax "$pid" "Resize Sidebar" | head -1 | sed 's/.*frame: //' | awk '{print $1+$3/2+2, $2+$4/2}'; }
 narrow() { read -r x y <<<"$(edge)"; echo "drag from $x $y"; ./pointer hold $x $y $((X+60)) $y; sleep 0.5; ./pointer release $((X+60)) $y; sleep 1; }
 layout() { se "click menu item \"$1\" of menu 1 of menu item \"Layout\" of menu \"View\" of menu bar 1"; sleep 2; }
-launch; width "first launch, the default layout"; narrow; width "default layout, dragged to its narrowest"; shot 1-default-narrow
-quit; launch; width "default layout, reopened"
-layout "Top Bar"; width "Top Bar"; narrow; width "Top Bar, dragged to its narrowest"; shot 2-topbar-narrow
-quit; launch; width "Top Bar, reopened"; shot 3-topbar-reopened
-quit; launch; width "Top Bar, reopened again"
-layout "Customize Layout…"; shot 4-editor; ./ax "$pid" "Sidebar" | head -12
+pick() { ./ax "$pid" "Left Sidebar," | head -1 | cut -d'|' -f1; }
+grab() { ./ax "$pid" "Left Sidebar" | grep "16.0 64.0" | sed 's/.*frame: //' | awk '{print $1+$3/2, $2+$4/2}'; }
+pull() { read -r x y <<<"$(grab)"; ./pointer hold $x $y $1 $y; sleep 1; ./pointer release $1 $y; sleep 2; echo "EDITOR pulled to $1: $(grab) $(pick)"; }
+launch; layout "Top Bar"; width "Top Bar"; layout "Customize Layout…"; pull 400; pull 90; shot 5-editor-narrowest
+se 'click button "Done" of window 1'; osascript -e 'tell application "System Events" to key code 53'; sleep 2; width "after the editor"
+quit; launch; width "reopened after the editor"; shot 6-reopened
 kill $pid; exit 0
