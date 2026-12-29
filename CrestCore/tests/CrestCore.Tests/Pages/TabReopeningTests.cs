@@ -183,7 +183,7 @@ public sealed class TabReopeningTests : IDisposable {
     }
 
     [Fact]
-    public void NothingLoadsByItselfOnceTurnedOffOrAfterALaunchThatEndedWhileReopening() {
+    public void NoTabLoadsBehindTheOneShownOnceTurnedOffOrAfterALaunchThatEndedWhileReopening() {
         var fixture = SavedSession();
         {
             var (app, engine, _, workspace) = Run(DevicePlatform.Windows, fixture.Document["session"]!);
@@ -196,11 +196,12 @@ public sealed class TabReopeningTests : IDisposable {
         {
             var (app, _, _, workspace) = Run(DevicePlatform.Windows);
             using var disposal = app;
-            Assert.Equal(StartupBehavior.ShowStartPage, Startup(app, workspace, DevicePlatform.Windows));
+            // Its window still returns to the tab it showed.
+            Assert.Equal(StartupBehavior.LastActiveTab, Startup(app, workspace, DevicePlatform.Windows));
             Launch(app, workspace);
             Assert.Empty(app.Pages.All);
             Assert.Empty(app.Device.LoadedTabs);
-            // The launch settles by itself, so the next one returns to the tab.
+            // The launch settles by itself, so the next one loads tabs again.
             clock.Advance(TimeSpan.FromMinutes(1));
             Settle(app);
         }

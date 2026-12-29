@@ -42,13 +42,11 @@ public sealed record LaunchEnvironment(
 
     /// The launch on `platform`. `preferences` are the saved ones, null when
     /// absent. `hasActiveLaunchGate` is true while first-run setup owns the
-    /// initial destination, and `holdsBackPages` while no page may load by
-    /// itself, as after a launch that ended while it reopened its pages.
-    internal LaunchDecision Plan(DevicePlatform platform, AppPreferences? preferences, bool hasActiveLaunchGate,
-        bool holdsBackPages = false) {
+    /// initial destination.
+    internal LaunchDecision Plan(DevicePlatform platform, AppPreferences? preferences, bool hasActiveLaunchGate) {
         bool isolated = RequiresIsolation;
         return new(isolated, isolated && !HasNamedProfile, !IsTestRuntime,
-            Startup(platform, isolated, preferences ?? AppPreferences.Default, hasActiveLaunchGate, holdsBackPages));
+            Startup(platform, isolated, preferences ?? AppPreferences.Default, hasActiveLaunchGate));
     }
 
     /// The mobile showcase always opens on the Start Page. Setup and isolated
@@ -56,12 +54,10 @@ public sealed record LaunchEnvironment(
     /// staged; everyone else returns to the tab they were on while Crest
     /// reopens their tabs, or gets the startup they chose. Starting on a new
     /// tab, which a person turns on, comes first.
-    private StartupBehavior Startup(DevicePlatform platform, bool isolated, AppPreferences preferences, bool hasActiveLaunchGate,
-        bool holdsBackPages) {
+    private StartupBehavior Startup(DevicePlatform platform, bool isolated, AppPreferences preferences, bool hasActiveLaunchGate) {
         if (platform.Setup.ShowcaseOpensStartPage && PresentsShowcase) return StartupBehavior.ShowStartPage;
         if (hasActiveLaunchGate || isolated) return StartupBehavior.LastActiveTab;
         if (preferences.Startup.OpensNewTab) return preferences.Startup;
-        if (holdsBackPages) return StartupBehavior.ShowStartPage;
         return preferences.ReopensLoadedTabs ? StartupBehavior.LastActiveTab : preferences.Startup;
     }
 

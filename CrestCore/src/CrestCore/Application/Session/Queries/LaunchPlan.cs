@@ -12,16 +12,16 @@ public sealed record LaunchPlan(Guid WorkspaceId, DevicePlatform Platform, Launc
 
     internal override LaunchDecision Answer(CrestApp app) {
         bool gated = Platform.Setup.HoldsFirstWindow && app.Device.LaunchSetup(Environment, Platform) is not null;
-        return Answer(app.Device.Workspace(WorkspaceId), gated, app.Pages.Reopening.HoldsBack);
+        return Answer(app.Device.Workspace(WorkspaceId), gated);
     }
 
     /// How this launch treats the person's data and what its first window
     /// opens, with the preferences this workspace keeps. Throws `Rejected`
     /// with `PersistentWorkspaceRequired` for any other workspace.
-    private LaunchDecision Answer(NativeSessionAuthority workspace, bool gated, bool holdsBackPages) {
+    private LaunchDecision Answer(NativeSessionAuthority workspace, bool gated) {
         lock (NativeSessionAuthority.Gate) {
             workspace.RequirePersistent();
-            return Environment.Plan(Platform, workspace.AcceptedSession.AppPreferences, gated, holdsBackPages);
+            return Environment.Plan(Platform, workspace.AcceptedSession.AppPreferences, gated);
         }
     }
 
