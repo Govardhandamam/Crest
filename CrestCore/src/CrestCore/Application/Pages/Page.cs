@@ -254,7 +254,7 @@ internal sealed class Page {
     public bool RecordsMove { get; private set; }
 
     /// The address the page brings back as Crest starts, until a document
-    /// finishes in it.
+    /// finishes in it or it loads again after a failure.
     private string? returned;
 
     /// Whether the record the page began last is a visit, rather than what its
@@ -444,6 +444,8 @@ internal sealed class Page {
     /// commits: a download, an empty answer or a stopped load never does.
     public void Begin(string url) {
         isLeaving = true;
+        // What the launch asked for failed, so this load is a new one.
+        if (failure is not null) returned = null;
         if (requested is { } request) requested = Answers(url, request.Url) ? request with { Began = true } : null;
     }
 
@@ -554,6 +556,7 @@ internal sealed class Page {
     /// for starts crash recovery over.
     public void Load(string url, bool byPage = false) {
         if (StartPageAddress is not null && !IsStartPageAddress(url)) StartPageAddress = null;
+        if (failure is not null) returned = null;
         failure = null;
         httpFallback = null;
         crashes = 0;

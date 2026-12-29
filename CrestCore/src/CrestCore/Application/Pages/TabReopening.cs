@@ -44,7 +44,8 @@ internal sealed class TabReopening {
     private readonly List<LoadedTab> waiting;
     private readonly Dictionary<LoadedTab, Load> loading = [];
 
-    /// The tabs the launch loads again that no page has opened for yet.
+    /// The tabs whose next page is the launch's doing: those it loads again
+    /// and the ones its windows open on, until a page opens for them.
     private readonly HashSet<LoadedTab> returning;
 
     /// The windows this launch reopens, and those ready to load tabs.
@@ -80,7 +81,8 @@ internal sealed class TabReopening {
     /// again if `reopens`. Throws `StorageException` when the device store
     /// cannot say so.
     internal void Begin(bool reopens, CoreTurn turn) {
-        if (!reopens || HoldsBack) Stop();
+        if (!reopens) Stop();
+        else if (HoldsBack) waiting.Clear();
         device.BeginReopeningPages();
         begun = true;
         settled = false;
@@ -95,8 +97,16 @@ internal sealed class TabReopening {
     /// one, hosts none of them.
     internal void Ready(Guid windowId) {
         if (device.OpenWindow(windowId)?.WorkspaceId != device.PersistentWorkspace) return;
-        if (HoldsBack || !(device.PersistentPreferences() ?? AppPreferences.Default).ReopensLoadedTabs) Stop();
+        if (HoldsBack || !(device.PersistentPreferences() ?? AppPreferences.Default).ReopensLoadedTabs) StopBehind(windowId);
         ready.Add(windowId);
+    }
+
+    /// Only the tabs the windows show load, so any other the person opens
+    /// later is their doing. A window still to come has its say then.
+    private void StopBehind(Guid windowId) {
+        waiting.Clear();
+        returning.RemoveWhere(tab => (tab.WindowId == windowId || !expected.Contains(tab.WindowId)) && !loading.ContainsKey(tab)
+            && !(device.PersistentWorkspace is { } workspaceId && device.Shows(workspaceId, tab.SpaceId, tab.TabId)));
     }
 
     /// The tabs still waiting stay unloaded.
@@ -106,8 +116,8 @@ internal sealed class TabReopening {
     }
 
     /// Whether a page opening for `tabId` in `windowId` brings back what the
-    /// tab showed when Crest ended. True once for each tab the launch loads
-    /// again: a page it opens later is the person's doing.
+    /// tab showed when Crest ended. True once for each tab the launch loads:
+    /// a page it opens later is the person's doing.
     internal bool Returns(Guid workspaceId, Guid windowId, Guid tabId) => workspaceId == device.PersistentWorkspace
         && returning.RemoveWhere(tab => tab.TabId == tabId
             && (device.Platform.SharesPagesAcrossWindows || tab.WindowId == windowId)) > 0;

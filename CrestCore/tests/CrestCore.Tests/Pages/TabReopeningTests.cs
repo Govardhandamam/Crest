@@ -246,6 +246,75 @@ public sealed class TabReopeningTests : IDisposable {
     }
 
     [Fact]
+    public void AReturnedTabLoadedAgainAfterItFailedIsAVisit() {
+        const string url = "https://offline.example/";
+        var fixture = SavedSession();
+        Guid tab;
+        {
+            var (app, engine, _, workspace) = Run(DevicePlatform.Windows, fixture.Document["session"]!);
+            using var disposal = app;
+            Launch(app, workspace);
+            (tab, var page) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, url);
+            Browse(app, engine, page, url, "Offline");
+            app.Send(new FinishReopeningPages());
+            Settle(app);
+        }
+        var (relaunched, again, _, reopened) = Run(DevicePlatform.Windows);
+        using var secondDisposal = relaunched;
+        HistoryEntryState Entry() => relaunched.Workspace(reopened).Current.Spaces.First(held => held.Id == fixture.Space)
+            .History.First(entry => entry.Url == url);
+        Launch(relaunched, reopened);
+        var returned = Assert.Single(relaunched.Pages.All, page => page.TabId == tab).Id;
+        relaunched.Report(again, new PageCreated(returned));
+        relaunched.Report(again, new NavigationStarted(returned, url, SameDocument: false));
+        relaunched.Report(again, new NavigationFailed(returned, new PageFailure(NavigationError.CannotFindServer, url, ReplacedDocument: true, "net", -105)));
+        Assert.Equal(1, Entry().VisitCount);
+        // The engine reloads it, which the core hears of only as a new navigation.
+        Browse(relaunched, again, returned, url, "Offline");
+        Assert.Equal(2, Entry().VisitCount);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheTabAWindowOpensOnIsNoVisitWhenNoOtherLoads(bool heldBack) {
+        const string frontUrl = "https://front.example/", behindUrl = "https://behind.example/";
+        var fixture = SavedSession();
+        Guid front, behind;
+        {
+            var (app, engine, _, workspace) = Run(DevicePlatform.Windows, fixture.Document["session"]!);
+            using var disposal = app;
+            Launch(app, workspace);
+            if (!heldBack) app.Send(new SetAppPreferences(workspace, AppPreferences.Default with { ReopensLoadedTabs = false }));
+            (behind, var behindPage) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, behindUrl);
+            Browse(app, engine, behindPage, behindUrl, "Behind");
+            (front, var frontPage) = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, frontUrl);
+            Browse(app, engine, frontPage, frontUrl, "Front");
+            // Held back, Crest ends before the launch settles.
+            if (!heldBack) app.Send(new FinishReopeningPages());
+            Settle(app);
+        }
+        var (relaunched, again, _, reopened) = Run(DevicePlatform.Windows);
+        using var secondDisposal = relaunched;
+        int Visits(string url) => relaunched.Workspace(reopened).Current.Spaces.First(held => held.Id == fixture.Space)
+            .History.First(entry => entry.Url == url).VisitCount;
+        void Open(Guid tab, string url) {
+            var page = Guid.NewGuid();
+            relaunched.Send(new RestoreTabPage(page, reopened, fixture.Space, tab, window));
+            relaunched.Report(again, new PageCreated(page));
+            Browse(relaunched, again, page, url, "Page");
+        }
+        Launch(relaunched, reopened);
+        Assert.Empty(relaunched.Pages.All);
+        Assert.Equal(front, relaunched.Device.OpenWindow(window)!.Tab(fixture.Space));
+        Open(front, frontUrl);
+        Assert.Equal(1, Visits(frontUrl));
+        relaunched.Send(new ShowTab(window, fixture.Space, behind));
+        Open(behind, behindUrl);
+        Assert.Equal(2, Visits(behindUrl));
+    }
+
+    [Fact]
     public void ALockedSpacesTabsWaitUntilItIsUnlocked() {
         var session = GuardedSession(withOpenSecondSpace: true);
         var (locked, open) = (SpaceId(session["spaces"]![0]!), SpaceId(session["spaces"]![1]!));
