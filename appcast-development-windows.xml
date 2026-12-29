@@ -6,14 +6,14 @@
     <description>Crest for Windows updates</description>
     <language>en</language>
     <item>
-      <title>0.14.41</title>
-      <pubDate>Tue, 29 Dec 2026 06:22:13 GMT</pubDate>
-      <sparkle:version>2100</sparkle:version>
-      <sparkle:shortVersionString>0.14.41</sparkle:shortVersionString>
+      <title>0.14.42</title>
+      <pubDate>Tue, 29 Dec 2026 06:34:09 GMT</pubDate>
+      <sparkle:version>2101</sparkle:version>
+      <sparkle:shortVersionString>0.14.42</sparkle:shortVersionString>
       <sparkle:channel>development</sparkle:channel>
       <sparkle:minimumSystemVersion>10.0.19041</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/crest-browser/Crest/releases/tag/windows-development-0.14.41-2026-12-29-2100-r1100.1</sparkle:releaseNotesLink>
-      <enclosure url="https://github.com/crest-browser/Crest/releases/download/windows-development-0.14.41-2026-12-29-2100-r1100.1/Installer-Crest-0.14.41-development-2026-12-29-363df72-windows-x64.exe" length="158027605" type="application/octet-stream" sparkle:os="windows" sparkle:edSignature="pxrbTiSnEpOHp+PJrV3jvosKgPXlmM1x8f6ZPON6E5/xnNWN+fMvKqR7GmYiYM6TxnIl1VF/gZIXu82iYDfVCQ==" />
+      <sparkle:releaseNotesLink>https://github.com/crest-browser/Crest/releases/tag/windows-development-0.14.42-2026-12-29-2101-r1101.1</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/crest-browser/Crest/releases/download/windows-development-0.14.42-2026-12-29-2101-r1101.1/Installer-Crest-0.14.42-development-2026-12-29-6298205-windows-x64.exe" length="158026947" type="application/octet-stream" sparkle:os="windows" sparkle:edSignature="iZTdVNZ3pPawPh/p7L6H04gfq3RsmUKQw3zyGfSNLZm3Dttpwwn7mlsR0vSKFyJkFAE+/ENTiZUXbpr7iIgeAA==" />
     </item>
   </channel>
 </rss>
