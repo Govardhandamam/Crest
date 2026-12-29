@@ -1,30 +1,14 @@
-seen start; menus start; ls "$app/Contents/Helpers" | sed 's/^/HELPER /'
+seen start
 go t example.com "new tab example.com"
-go l example.org "open location example.org"
-press "back button" browser-back-control
-press "forward button" browser-forward-control
-grep -iE "reload|copy-url" now | sed 's/^/BUTTON /'
-press "reload button" reload-control
-
-menus page
-appmenu "About Crest"; shot about
-key "close about" 'key code 53'
-appmenu "Settings…"; shot settings
-click "agents pane" settings-agents; shot agents
-press "agents on" agents-enabled
-grep -E "AXCheckBox|AXSwitch" now | sed 's/^/SWITCH /'
-for box in 1 2 3; do echo "   $(./ax "$pid" check $box)"; sleep 1; done; seen "allow spaces"
-shot agents-on
-key "close settings" 'keystroke "w" using command down'
-if [ "$VERSION" = after ]; then python3 "$here/agent.py" "$app/Contents/Helpers/crest-browser" "$pid" 2>&1 | awk '/^SHOT/{print;next}{print substr($0,1,3500)}'; seen "after agent"; shot after-agent; fi
-pick File "New Quick Window" 4
-key "quick: settings keys" 'keystroke "," using command down' 3
-key "close it" 'keystroke "w" using command down'
-menus quick
-key "close quick" 'keystroke "w" using command down' 3
-key "close last window" 'keystroke "w" using {command down, shift down}' 3
-menus none
-key "no window: settings keys" 'keystroke "," using command down' 4; shot nowindow
-key "close settings" 'keystroke "w" using command down'
-key "window again" 'keystroke "n" using command down' 4
-pick Page "Translate Page" 4; shot translate
+peek() { front; echo "   $(./ax "$pid" press "Learn more" option)"; sleep 6; seen "PEEK $1"; }
+peek open; shot peek
+key "peek: close keys" 'keystroke "w" using command down' 3; shot peek-closed
+peek "open again"
+key "peek: reload" 'keystroke "r" using command down' 4
+key "peek: find" 'keystroke "f" using command down' 3; shot peek-find
+key "peek: type in find" 'keystroke "example"' 2
+key "peek: escape find" 'key code 53' 2
+key "peek: palette" 'keystroke "k" using command down' 3
+key "peek: close keys with palette" 'keystroke "w" using command down' 3
+key "peek: close keys after palette" 'keystroke "w" using command down' 3; shot peek-end
+key "close keys on the tab" 'keystroke "w" using command down' 3

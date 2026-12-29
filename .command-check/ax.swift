@@ -39,7 +39,7 @@ case "press":
         if let v = get(hit, "AXPosition") { AXValueGetValue(v as! AXValue, .cgPoint, &p) }
         if let v = get(hit, "AXSize") { AXValueGetValue(v as! AXValue, .cgSize, &z) }
         let c = CGPoint(x: p.x + min(z.width / 2, 40), y: p.y + z.height / 2)
-        for t in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: c, mouseButton: .left)?.post(tap: .cghidEventTap); usleep(80000) }
+        for t in [CGEventType.leftMouseDown, .leftMouseUp] { let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: c, mouseButton: .left); if a.count > 4, a[4] == "option" { e?.flags = .maskAlternate }; e?.post(tap: .cghidEventTap); usleep(80000) }
         print("clicked", a[3], c, r.rawValue)
     } else { print("pressed", a[3], str(hit, "AXRole"), get(hit, "AXEnabled") as? Bool ?? false, str(hit, "AXValue"), get(hit, "AXValue") as? Int ?? -1) }
 case "check":
