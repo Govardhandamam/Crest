@@ -13,3 +13,15 @@ r('CrestTests/Support/BrowserStoredLibrary.swift','        guard prepared == SQL
             print("PROBE cannot read \\(path): \\(String(cString: sqlite3_errmsg(connection))) extended \\(sqlite3_extended_errcode(connection)) holds \\((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [])")
             throw LibraryError.sqlite(prepared)
         }''')
+# Each line below undoes or answers one suspected cause; the tests it explains must then pass.
+r('CrestTests/Support/BrowserStoredLibrary.swift','SQLITE_OPEN_READONLY','SQLITE_OPEN_READWRITE')
+r('CrestMac/App/Shell/BrowserMacWindows.swift','    unowned let engineHost: any BrowserMacEngineHost','    let engineHost: any BrowserMacEngineHost')
+r('CrestTests/BrowserDurableTabCloseTests.swift','        actions.perform(.clearAllTabs)\n','''        actions.perform(.clearAllTabs)
+        print("PROBE cleared at once \\(browser.shownSpace?.archive.contains(tabID: context.tab.id) == true)")
+        for _ in 0..<50 where browser.shownSpace?.archive.contains(tabID: context.tab.id) != true {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        print("PROBE cleared later \\(browser.shownSpace?.archive.contains(tabID: context.tab.id) == true)")
+''')
+r('CrestCore/src/CrestCore/Application/Device/Intents/Windows/OpenWindow.cs','if (!RestoresTabs || !returns) window','if (!RestoresTabs || (!returns && window.Id == Guid.Empty)) window')
+r('CrestShared/Infrastructure/WebKit/ContentBlocking/WebKitContentRules.swift','{ balancedRuleLists == nil && errorDescription == nil }','{ false }')
