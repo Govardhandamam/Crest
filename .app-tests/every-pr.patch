@@ -143,21 +143,31 @@ index 717e5b24..48b2e890 100755
  
  
 diff --git a/.config/mise/tests/test_release_workflow.py b/.config/mise/tests/test_release_workflow.py
-index c35efa17..424cf628 100644
+index c35efa17..e08cbe98 100644
 --- a/.config/mise/tests/test_release_workflow.py
 +++ b/.config/mise/tests/test_release_workflow.py
-@@ -174,8 +174,10 @@ class ReleasePreflightTests(unittest.TestCase):
+@@ -9,6 +9,7 @@ import os
+ import pathlib
+ import plistlib
+ import re
++import shlex
+ import shutil
+ import subprocess
+ import sys
+@@ -174,9 +175,12 @@ class ReleasePreflightTests(unittest.TestCase):
          output_path = self.root / "output"
          output_path.unlink(missing_ok=True)
          self.github_log.unlink(missing_ok=True)
-+        # A machine's own .zshenv could put its tools before this test's stand-ins.
-+        options = ["-f"] if shell == "zsh" else []
++        variables = self.environment | environment
++        # A machine's /etc/zshenv may put its own tools before this test's stand-ins.
++        script = f"export PATH={shlex.quote(variables['PATH'])}\n{script}"
          result = subprocess.run(
--            [shell, "-c", script],
-+            [shell, *options, "-c", script],
-             cwd=self.repository, env=self.environment | environment,
+             [shell, "-c", script],
+-            cwd=self.repository, env=self.environment | environment,
++            cwd=self.repository, env=variables,
              capture_output=True, text=True, timeout=20,
          )
+         outputs = dict(line.split("=", 1) for line in output_path.read_text().splitlines()) if output_path.exists() else {}
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
 index 3fd4c0f0..a3aee2d6 100644
 --- a/.github/workflows/ci.yml
